@@ -391,3 +391,7 @@ bcb-indicadores/
 
 Banco Central do Brasil, Sistema Gerenciador de Séries Temporais (SGS).
 Dados públicos, acessados pela API em `https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados`.
+
+## Licença
+
+O código é distribuído sob a licença MIT. Veja [LICENSE](LICENSE).

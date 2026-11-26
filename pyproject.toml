@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Coleta indicadores econômicos da API SGS do Banco Central, guarda em SQLite e gera relatórios no terminal."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
 authors = [{ name = "Netero-mac" }]
 keywords = ["banco central", "sgs", "selic", "ipca", "cdi", "dolar", "sqlite"]
 dependencies = ["requests>=2.31"]
