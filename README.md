@@ -44,7 +44,23 @@ Além dessas, o projeto calcula três **indicadores derivados** a partir das sé
 
 ## Instalação
 
-Requer **Python 3.12** ou mais recente e Git.
+Requer **Python 3.12** ou mais recente.
+
+### Como aplicativo (pipx)
+
+Depois que uma versão for publicada no PyPI (veja "Publicação no PyPI"), basta:
+
+```bash
+pipx install bcb-indicadores
+bcb-indicadores coletar
+```
+
+O [pipx](https://pipx.pypa.io/) instala o comando num ambiente isolado, sem
+precisar clonar o repositório nem ativar ambiente virtual.
+
+### A partir do código (para desenvolver)
+
+Requer também o Git.
 
 ### Linux / macOS
 
@@ -176,6 +192,10 @@ Como cada coluna é calculada (sempre em relação à data da última observaç�
   cair em fim de semana ou feriado, usa o dia útil anterior. Para taxas, a
   diferença é em pontos percentuais (p.p.); para o dólar, em reais e em %.
 - **Média 12m**: média simples das observações no intervalo (D − 12 meses, D].
+- **`*` ao lado da data**: a série está sem dado novo há mais tempo que o normal
+  (mais de 10 dias nas diárias, 75 dias no IPCA e no IGP-M, 120 dias no IBC-Br,
+  que saem semanas depois do mês de referência). Pode ser a coleta parada ou uma
+  série descontinuada pelo BCB; uma nota no fim da tabela explica.
 
 E os indicadores derivados:
 
@@ -231,10 +251,13 @@ O navegador abre sozinho com:
 - **simulador**: quanto rendeu um valor aplicado a um percentual do CDI entre duas datas,
   comparado com a poupança e com a inflação (ganho real). Valores brutos, sem IR;
 - botão **Atualizar dados**, que faz a mesma coisa que o `coletar` (com o banco vazio, baixa o histórico desde 2000).
+  A coleta roda em segundo plano no servidor e a página mostra o andamento ("Selic meta, 1 de 8");
+- aviso de **série desatualizada**, com a etiqueta "Desatualizada" no cartão (mesma regra do `*` do `resumo`).
 
 O servidor usa só a biblioteca padrão (`http.server`), escuta apenas em `127.0.0.1`
 (não fica acessível para outros computadores da rede) e funciona sem internet para
-consultar o que já está no banco. O gráfico é desenhado em SVG, sem bibliotecas
+consultar o que já está no banco. O banco SQLite fica em modo WAL, então a página
+continua respondendo enquanto uma coleta (do botão ou agendada) grava dados. O gráfico é desenhado em SVG, sem bibliotecas
 externas. Se a porta 8000 estiver ocupada, use `--porta 8080`; se a própria interface
 já estiver aberta nessa porta, o comando só abre o navegador.
 
@@ -271,6 +294,13 @@ para nunca trocar um painel com dados por um vazio.
 
 Para ativar num fork: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
+> **Atenção:** o GitHub desativa sozinho os workflows agendados de um repositório
+> público que fica **60 dias sem atividade** (sem commits). Quando isso acontece,
+> o painel para de atualizar sem nenhum erro aparente; a página passa a mostrar o
+> aviso de série desatualizada. Para reativar, abra **Actions → Publicar painel →
+> Enable workflow** (ou faça qualquer commit). O GitHub manda um e-mail antes de
+> desativar.
+
 ### Erros amigáveis
 
 ```console
@@ -282,10 +312,24 @@ bcb-indicadores ultimos: error: argument SÉRIE: Série desconhecida: 'libra'. O
 ## Testes e qualidade
 
 ```bash
-pytest               # 164 testes, sem acesso à internet
+pytest               # testes, sem acesso à internet
+pytest --cov         # o mesmo, com relatório de cobertura (~95%)
 ruff check .         # lint
 ruff format --check .
 ```
+
+Os testes da página (HTML e JavaScript) rodam num Chromium de verdade, com o
+Playwright. São pulados se ele não estiver instalado:
+
+```bash
+pip install -e ".[navegador]"
+playwright install chromium
+pytest tests/test_pagina.py
+```
+
+No GitHub Actions o CI roda o lint, os testes em Linux, Windows e macOS com
+Python 3.12 e 3.13 e os testes da página. O Dependabot abre pull requests
+semanais para atualizar as Actions e as dependências.
 
 Os testes não dependem da rede: as respostas da API em `tests/fixtures/` foram
 gravadas da API real (inclusive os casos de erro), e o cliente HTTP é simulado
@@ -303,8 +347,39 @@ com `unittest.mock` ou substituído por um cliente falso. Eles cobrem:
   Selic do fim do mês, ano bissexto e equação de Fisher.
 - **Interface web**: todas as rotas com um servidor real numa porta livre, CSV, coleta pelo botão,
   bloqueio de coletas simultâneas e de requisições de outros sites, site estático.
-- **Agendamento e atalho**: arquivos do systemd, crontab (sem apagar outras linhas), `schtasks`
-  e atalho do Windows, com caminhos com espaço, sempre com um executor falso, sem mexer no sistema.
+- **Agendamento e atalho**: arquivos do systemd, crontab (sem apagar outras linhas, nem o
+  crontab inteiro se ele não puder ser lido), `schtasks` e atalho do Windows, com caminhos com
+  espaço e caracteres especiais, sempre com um executor falso, sem mexer no sistema.
+- **Página no navegador**: abas, cartões, detalhe, gráfico, botão de atualizar e site estático,
+  falhando se houver qualquer erro de JavaScript.
+
+## Publicação no PyPI
+
+O workflow `.github/workflows/publicar-pypi.yml` publica o pacote quando uma tag
+de versão é enviada. Ele usa *trusted publishing*: nenhuma senha ou token fica
+guardado no repositório.
+
+Configuração (uma vez só):
+
+1. Crie uma conta em [pypi.org](https://pypi.org/) e, em **Your projects →
+   Publishing → Add a new pending publisher**, informe: projeto `bcb-indicadores`,
+   dono `Netero-mac`, repositório `bcb-indicadores`, workflow `publicar-pypi.yml`
+   e ambiente `pypi`.
+2. No GitHub, crie o ambiente em **Settings → Environments → New environment** com
+   o nome `pypi` (opcionalmente exigindo sua aprovação antes de publicar).
+
+Para lançar uma versão:
+
+1. Atualize `__version__` em `src/bcb_indicadores/__init__.py` (o `pyproject.toml`
+   lê a versão de lá) e mova as notas de "Não lançado" no `CHANGELOG.md`.
+2. Faça o commit, crie a tag e envie:
+
+   ```bash
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+
+O workflow confere se a tag bate com `__version__` antes de publicar.
 
 ## Decisões técnicas
 
@@ -341,6 +416,9 @@ com `unittest.mock` ou substituído por um cliente falso. Eles cobrem:
 - **CSV no formato "universal".** Separador vírgula, ponto decimal e data ISO,
   fácil de ler em pandas, R, bancos de dados e planilhas. Os relatórios no terminal,
   por outro lado, usam o padrão brasileiro (`5,1149`, `19/11/2026`).
+- **SQLite em modo WAL e transações curtas.** A interface lê enquanto a coleta
+  grava, e a coleta só abre a transação para gravar cada janela já baixada, nunca
+  durante a requisição HTTP.
 - **Sem bibliotecas de tabela.** A formatação das tabelas no terminal é feita à mão
   (`formatacao.py`), mantendo `requests` como única dependência.
 
@@ -349,8 +427,10 @@ com `unittest.mock` ou substituído por um cliente falso. Eles cobrem:
 ```text
 bcb-indicadores/
 ├── .github/workflows/
-│   ├── ci.yml                  # ruff + pytest (Linux e Windows) a cada push
-│   └── pages.yml               # coleta diária e publicação no GitHub Pages
+│   ├── ci.yml                  # ruff, pytest (Linux, Windows, macOS) e testes da página
+│   ├── pages.yml               # coleta diária e publicação no GitHub Pages
+│   └── publicar-pypi.yml       # publica no PyPI ao enviar uma tag de versão
+├── .github/dependabot.yml      # atualizações semanais de Actions e dependências
 ├── src/bcb_indicadores/
 │   ├── __init__.py
 │   ├── __main__.py             # permite `python -m bcb_indicadores`
@@ -376,8 +456,10 @@ bcb-indicadores/
 │   ├── test_formatacao.py
 │   ├── test_cli.py
 │   ├── test_web.py
+│   ├── test_pagina.py          # página num navegador de verdade (Playwright)
 │   └── test_sistema.py
-├── pyproject.toml              # metadados, dependências, pytest e ruff
+├── pyproject.toml              # metadados, dependências, pytest, cobertura e ruff
+├── CHANGELOG.md                # mudanças de cada versão
 └── README.md
 ```
 

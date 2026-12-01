@@ -1,0 +1,54 @@
+name: Publicar no PyPI
+
+# Roda quando uma tag de versão (ex.: v0.2.0) é enviada ao GitHub.
+# Usa "trusted publishing": o PyPI confia neste workflow, sem senha nem token
+# guardados no repositório. Configuração única descrita no README
+# ("Publicação no PyPI").
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    name: Construir o pacote
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Conferir se a tag bate com a versão do pacote
+        run: |
+          versao=$(python -c "import re, pathlib; print(re.search(r'__version__ = \"(.+?)\"', pathlib.Path('src/bcb_indicadores/__init__.py').read_text()).group(1))")
+          if [ "v$versao" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::A tag $GITHUB_REF_NAME não corresponde a __version__ = $versao"
+            exit 1
+          fi
+      - name: Construir sdist e wheel
+        run: |
+          pip install build twine
+          python -m build
+          twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacote
+          path: dist/
+
+  publicar:
+    name: Enviar ao PyPI
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/bcb-indicadores
+    permissions:
+      id-token: write  # exigido pelo trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacote
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
