@@ -49,3 +49,19 @@ jobs:
         with:
           name: cobertura
           path: coverage.xml
+
+  pagina:
+    name: Página no navegador (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependências
+        run: pip install -e ".[dev,navegador]"
+      - name: Instalar o Chromium
+        run: playwright install --with-deps chromium
+      - name: pytest
+        run: pytest tests/test_pagina.py
