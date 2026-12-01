@@ -266,6 +266,7 @@ def _resumo_json(r: ResumoSerie, total: int, ultimos_12m: list | None = None) ->
         relativa = numero_br(r.variacao_12m_pct, 2, sinal=True)
         variacao = f"{numero_br(r.variacao_12m, serie.casas, sinal=True)} ({relativa}%)"
 
+    dados["desatualizada"] = r.desatualizada
     dados["ultima"] = {
         "data": r.ultima.data.isoformat(),
         "data_br": data_br(r.ultima.data),

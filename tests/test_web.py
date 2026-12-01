@@ -358,3 +358,13 @@ def test_falha_inesperada_na_coleta_libera_a_trava(caminho_banco):
         time.sleep(0.02)
     assert app.progresso()["erro"] == "sem rede"
     assert app.iniciar_coleta() is True
+
+
+def test_resumo_indica_serie_desatualizada(url, caminho_banco):
+    # O DADOS termina em 10/09/2026; hoje (ou depois) a Selic já está desatualizada.
+    gravar_dados(caminho_banco)
+    series = {
+        s["apelido"]: s for s in requests.get(f"{url}/api/resumo", timeout=5).json()["series"]
+    }
+    assert series["selic"]["desatualizada"] is True
+    assert "desatualizada" not in series["ipca"]  # sem dados: nada a avaliar

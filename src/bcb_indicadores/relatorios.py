@@ -41,6 +41,9 @@ class ResumoSerie:
     variacao_12m_pct: Decimal | None = None  # variação relativa, em %
     media_12m: Decimal | None = None
     observacoes_12m: int = 0
+    # Sem dado novo há mais tempo que o normal (``defasagem_maxima`` da série):
+    # pode indicar coleta parada ou série descontinuada pelo BCB.
+    desatualizada: bool = False
 
 
 def data_de_corte(data: date) -> date:
@@ -72,7 +75,14 @@ def variacao_percentual(atual: Decimal, anterior: Decimal) -> Decimal | None:
     return (atual / anterior - 1) * 100
 
 
-def resumir(serie: Serie | Derivada, observacoes: list[Observacao]) -> ResumoSerie:
+def esta_desatualizada(serie: Serie | Derivada, ultima: date, hoje: date | None = None) -> bool:
+    """``True`` se a última observação é mais antiga do que o normal para a série."""
+    return ((hoje or date.today()) - ultima).days > serie.defasagem_maxima
+
+
+def resumir(
+    serie: Serie | Derivada, observacoes: list[Observacao], hoje: date | None = None
+) -> ResumoSerie:
     """Calcula último valor, variação e média de 12 meses de uma série.
 
     ``observacoes`` deve estar em ordem cronológica (como devolvido por ``banco.listar``).
@@ -99,10 +109,13 @@ def resumir(serie: Serie | Derivada, observacoes: list[Observacao]) -> ResumoSer
         variacao_12m_pct=variacao_pct,
         media_12m=media(ultimos_12m),
         observacoes_12m=len(ultimos_12m),
+        desatualizada=esta_desatualizada(serie, ultima.data, hoje),
     )
 
 
-def resumo_do_banco(conexao: sqlite3.Connection, serie: Serie) -> ResumoSerie:
+def resumo_do_banco(
+    conexao: sqlite3.Connection, serie: Serie, hoje: date | None = None
+) -> ResumoSerie:
     """Lê do banco só o necessário (pouco mais de 12 meses) e calcula o resumo."""
     ultima = banco.ultima_data(conexao, serie.codigo)
     if ultima is None:
@@ -110,7 +123,7 @@ def resumo_do_banco(conexao: sqlite3.Connection, serie: Serie) -> ResumoSerie:
     # Margem de 40 dias antes do corte para achar o valor vigente 12 meses antes
     # mesmo em séries mensais ou após feriados prolongados.
     desde = data_de_corte(ultima) - timedelta(days=40)
-    return resumir(serie, banco.listar(conexao, serie.codigo, desde=desde))
+    return resumir(serie, banco.listar(conexao, serie.codigo, desde=desde), hoje)
 
 
 # ---------------------------------------------------------------------------
@@ -205,6 +218,6 @@ def observacoes_do_indicador(
     return banco.listar(conexao, indicador.codigo)
 
 
-def resumos_derivados(conexao: sqlite3.Connection) -> list[ResumoSerie]:
+def resumos_derivados(conexao: sqlite3.Connection, hoje: date | None = None) -> list[ResumoSerie]:
     series = derivadas_do_banco(conexao)
-    return [resumir(d, series[d.apelido]) for d in DERIVADAS]
+    return [resumir(d, series[d.apelido], hoje) for d in DERIVADAS]

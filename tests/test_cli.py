@@ -82,8 +82,10 @@ def test_resumo(db, cliente, capsys):
     linhas = {linha.split("  ")[0]: linha for linha in saida.splitlines()}
 
     assert linhas["Selic meta"].split() == [
-        "Selic", "meta", "%", "a.a.", "10/09/2026", "14,00", "-1,00", "p.p.", "14,00",
+        "Selic", "meta", "%", "a.a.", "10/09/2026", "*", "14,00", "-1,00", "p.p.", "14,00",
     ]  # fmt: skip
+    # O fixture termina em 10/09/2026: depois disso a Selic já está desatualizada.
+    assert "Sem dados novos há mais tempo que o normal" in saida
     assert "5,1149" in linhas["Dólar PTAX venda"]
     assert "-0,2851 (-5,28%)" in linhas["Dólar PTAX venda"]
     assert "0,051660" in linhas["CDI diário"]

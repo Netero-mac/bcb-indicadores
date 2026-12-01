@@ -148,6 +148,7 @@
   .c-nome { font: 400 21px/1.1 var(--serifa); }
   .c-tag { font: 500 9.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--suave); border: 1px solid var(--fio-forte); padding: 4px 6px; white-space: nowrap; }
   .cartao[aria-pressed="true"] .c-tag { color: #fff; border-color: rgb(255 255 255 / 35%); }
+  .cartao .c-tag.alerta { color: var(--erro); border-color: var(--erro); }
   .c-unid { font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--suave); margin-top: 7px; }
   .c-valor { font: 500 34px/1 var(--mono); letter-spacing: -0.04em; margin: 20px 0 8px; }
   .c-var { font-size: 12px; color: var(--suave); }
@@ -483,6 +484,12 @@ async function carregarResumo() {
   const quando = gerado.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   $("status-texto").textContent = `Atualizado em ${quando}`;
   $("banco").textContent = ESTATICO ? "" : `Banco local: ${estado.resumo.banco}`;
+  const atrasadas = estado.resumo.series.filter((s) => s.desatualizada);
+  if (atrasadas.length) {
+    const nomes = atrasadas.map((s) => `${escapar(s.nome)} (último dado em ${escapar(s.ultima.data_br)})`).join(", ");
+    aviso(`Sem dados novos há mais tempo que o normal: ${nomes}. ` +
+      (ESTATICO ? "A publicação automática pode ter parado." : "Clique em <b>Atualizar dados</b> ou confira se a coleta agendada está rodando."));
+  }
   if (!estado.resumo.series.some((s) => s.ultima)) {
     aviso(ESTATICO ? "Ainda não há dados publicados."
       : "O banco ainda está vazio. Clique em <b>Atualizar dados</b> para baixar o histórico desde 2000 (leva alguns minutos).");
@@ -572,8 +579,9 @@ async function mostrarAba(id) {
 
 function cartao(s) {
   const b = el("button", { type: "button", class: "cartao", "data-apelido": s.apelido, "aria-pressed": "false" });
-  const tag = s.derivada ? "Calculado" : s.periodicidade;
-  let corpo = `<div class="c-topo"><span class="c-nome">${escapar(s.nome)}</span><span class="c-tag">${escapar(tag)}</span></div>
+  const tag = s.desatualizada ? "Desatualizada" : s.derivada ? "Calculado" : s.periodicidade;
+  const classeTag = s.desatualizada ? "c-tag alerta" : "c-tag";
+  let corpo = `<div class="c-topo"><span class="c-nome">${escapar(s.nome)}</span><span class="${classeTag}">${escapar(tag)}</span></div>
     <div class="c-unid">${escapar(s.unidade)}</div>`;
   if (s.ultima) {
     corpo += `<div class="c-valor num">${escapar(s.ultima.valor_br)}</div>
@@ -624,6 +632,7 @@ async function selecionar(apelido) {
   const partes = [`em ${s.ultima.data_br}`];
   if (s.variacao_12m) partes.push(`${seta(s.sinal_variacao)} ${s.variacao_12m} em 12 meses`);
   partes.push(`${s.detalhe[0]}: ${s.detalhe[1]}`);
+  if (s.desatualizada) partes.push("sem dados novos há mais tempo que o normal");
   $("det-sub").textContent = partes.join(" · ");
   $("th-valor").textContent = `Valor (${s.unidade})`;
   $("btn-csv").href = urlCsv(apelido);

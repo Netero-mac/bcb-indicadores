@@ -37,6 +37,9 @@ from bcb_indicadores.series import DERIVADAS, SERIES, Derivada, Serie, buscar_de
 BANCO_PADRAO = "bcb_indicadores.db"
 VARIAVEL_BANCO = "BCB_INDICADORES_DB"
 
+# Marca, no resumo, as séries sem dado novo há mais tempo que o normal.
+MARCA_DESATUALIZADA = "*"
+
 # Códigos de saída
 OK, ERRO = 0, 1
 
@@ -223,6 +226,11 @@ def cmd_resumo(args: argparse.Namespace, _cliente: Cliente | None) -> int:
 
     cabecalho = ["Série", "Unidade", "Data", "Último", "Var. 12m", "Média 12m"]
     print(tabela(cabecalho, [_linha_resumo(r) for r in resumos], direita={3, 4, 5}))
+    if any(r.desatualizada for r in resumos):
+        print(
+            f"\n{MARCA_DESATUALIZADA} Sem dados novos há mais tempo que o normal para a série. "
+            "Confira se a coleta está rodando (bcb-indicadores coletar)."
+        )
     return OK
 
 
@@ -243,7 +251,7 @@ def _linha_resumo(r: ResumoSerie) -> list[str]:
     return [
         s.nome,
         s.unidade,
-        data_br(r.ultima.data),
+        data_br(r.ultima.data) + (f" {MARCA_DESATUALIZADA}" if r.desatualizada else ""),
         numero_br(r.ultima.valor, s.casas),
         variacao,
         numero_br(r.media_12m, s.casas),

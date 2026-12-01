@@ -129,3 +129,21 @@ def test_resumo_do_banco_igual_ao_calculo_com_historico_completo(conexao, serie)
 
 def test_resumo_do_banco_vazio(conexao):
     assert resumo_do_banco(conexao, SELIC) == ResumoSerie(SELIC)
+
+
+@pytest.mark.parametrize(
+    ("serie", "ultima", "hoje", "esperado"),
+    [
+        # Diária: feriado emendado (10 dias) ainda é normal; 11 dias, não.
+        ("dolar", "2026-02-13", "2026-02-23", False),
+        ("dolar", "2026-02-13", "2026-02-24", True),
+        # IPCA de outubro (01/10) só sai em novembro e o de novembro, em dezembro.
+        ("ipca", "2026-10-01", "2026-12-09", False),
+        ("ipca", "2026-10-01", "2026-12-20", True),
+        # IBC-Br sai ~2,5 meses depois do mês de referência.
+        ("ibcbr", "2026-09-01", "2026-12-15", False),
+    ],
+)
+def test_serie_desatualizada(serie, ultima, hoje, esperado):
+    resumo = resumir(buscar_serie(serie), [obs(ultima, "1")], hoje=date.fromisoformat(hoje))
+    assert resumo.desatualizada is esperado

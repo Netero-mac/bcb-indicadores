@@ -14,6 +14,10 @@ class Serie:
     periodicidade: str  # "diária" ou "mensal"
     casas: int  # casas decimais publicadas pelo BCB, usadas na exibição
     descricao: str = ""  # explicação curta, exibida na interface
+    # Dias sem dado novo a partir dos quais a série é considerada desatualizada.
+    # Diárias: margem para feriados emendados. Mensais: o dado do mês sai semanas
+    # depois (o IPCA de outubro, por volta de 10 de novembro; o IBC-Br, ~2,5 meses).
+    defasagem_maxima: int = 10
 
     @property
     def eh_taxa(self) -> bool:
@@ -39,6 +43,7 @@ SERIES: tuple[Serie, ...] = (
         "mensal",
         2,
         "Inflação oficial do país, medida pelo IBGE: variação mensal dos preços ao consumidor.",
+        defasagem_maxima=75,
     ),
     Serie(
         1,
@@ -66,6 +71,7 @@ SERIES: tuple[Serie, ...] = (
         "mensal",
         2,
         "Índice Geral de Preços - Mercado (FGV), com peso grande dos preços no atacado.",
+        defasagem_maxima=75,
     ),
     Serie(
         21620,
@@ -94,6 +100,7 @@ SERIES: tuple[Serie, ...] = (
         "mensal",
         2,
         "Índice de Atividade Econômica do Banco Central, prévia do PIB. Com ajuste sazonal.",
+        defasagem_maxima=120,
     ),
 )
 
@@ -122,6 +129,7 @@ class Derivada:
     casas: int
     descricao: str
     eh_taxa: bool = True
+    defasagem_maxima: int = 75  # dependem do IPCA/IGP-M, que saem semanas depois do mês
 
 
 DERIVADAS: tuple[Derivada, ...] = (
