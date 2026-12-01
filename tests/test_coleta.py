@@ -172,3 +172,10 @@ def test_coleta_respeita_desde_e_ate(conexao):
 def test_coleta_com_desde_no_futuro_falha(conexao):
     with pytest.raises(ValueError, match="posterior"):
         coletar_serie(conexao, ClienteFalso({}), DOLAR, desde=date(2027, 1, 1), hoje=HOJE)
+
+
+def test_coleta_com_ate_antes_dos_dados_gravados_explica_o_motivo(conexao):
+    cliente = ClienteFalso({1: HISTORICO})
+    coletar_serie(conexao, cliente, DOLAR, hoje=HOJE)
+    with pytest.raises(ValueError, match=r"já tem .* informe também a data inicial"):
+        coletar_serie(conexao, cliente, DOLAR, ate=date(2020, 1, 1), hoje=HOJE)

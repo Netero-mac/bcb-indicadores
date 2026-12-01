@@ -23,7 +23,7 @@ import logging
 import threading
 import webbrowser
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -100,8 +100,11 @@ class Aplicacao:
             itens = {}
             for s in SERIES:
                 r = resumo_do_banco(conexao, s)
+                # Mesma janela da média 12m: (D - 12 meses, D], sem a data de corte.
                 ultimos_12m = (
-                    banco.listar(conexao, s.codigo, desde=data_de_corte(r.ultima.data))
+                    banco.listar(
+                        conexao, s.codigo, desde=data_de_corte(r.ultima.data) + timedelta(days=1)
+                    )
                     if r.ultima
                     else []
                 )
@@ -111,7 +114,7 @@ class Aplicacao:
             observacoes = derivadas[d.apelido]
             r = resumir(d, observacoes)
             ultimos_12m = (
-                [o for o in observacoes if o.data >= data_de_corte(r.ultima.data)]
+                [o for o in observacoes if o.data > data_de_corte(r.ultima.data)]
                 if r.ultima
                 else []
             )

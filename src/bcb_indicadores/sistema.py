@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import os
 import platform
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,6 +28,8 @@ NOME = "bcb-indicadores"
 UNIDADE = f"{NOME}-coleta"  # nome do serviço/timer do systemd
 TAREFA_WINDOWS = "bcb-indicadores coleta"
 MARCADOR_CRON = f"# {NOME}: coleta diária"
+# O schtasks recusa um comando (/TR) com mais de 261 caracteres.
+LIMITE_TR_WINDOWS = 261
 
 
 class ErroSistema(Exception):
@@ -78,13 +82,45 @@ def comando_cli(
 
 
 def _aspas(partes: Sequence[str]) -> str:
-    """Junta argumentos com aspas duplas onde preciso (formato aceito por systemd e .desktop)."""
+    """Junta argumentos no formato da linha ``ExecStart=`` do systemd.
+
+    Usa aspas duplas onde preciso; ``$`` vira ``$$`` (senão o systemd expande variáveis).
+    """
     saida = []
     for p in partes:
         if any(c in p for c in ' \t"\\$'):
             p = '"' + p.replace("\\", "\\\\").replace('"', '\\"').replace("$", "$$") + '"'
         saida.append(p)
     return " ".join(saida)
+
+
+def _comando_cron(partes: Sequence[str]) -> str:
+    """Comando para uma linha do crontab: o cron passa a linha para o ``sh``.
+
+    Aspas simples do shell (``shlex``) e ``%`` escapado, que o cron trataria
+    como quebra de linha.
+    """
+    return shlex.join(partes).replace("%", "\\%")
+
+
+# Caracteres que obrigam a pôr o argumento entre aspas na linha Exec= (especificação
+# "Desktop Entry", seção "The Exec key").
+_RESERVADOS_DESKTOP = frozenset(" \t\n\"'\\><~|&;$*?#()`")
+
+
+def _exec_desktop(partes: Sequence[str]) -> str:
+    """Valor da chave ``Exec=`` de um arquivo .desktop.
+
+    Dentro das aspas, ``"``, `````, ``$`` e ``\\`` levam barra invertida; ``%``
+    vira ``%%`` (senão seria um código de campo); por fim, como o valor é uma
+    string do .desktop, cada barra invertida é dobrada mais uma vez.
+    """
+    saida = []
+    for p in partes:
+        if any(c in _RESERVADOS_DESKTOP for c in p):
+            p = '"' + re.sub(r'(["`$\\])', r"\\\1", p) + '"'
+        saida.append(p.replace("%", "%%"))
+    return " ".join(saida).replace("\\", "\\\\")
 
 
 def _validar_hora(hora: str) -> tuple[int, int]:
@@ -109,10 +145,17 @@ def agendar(banco: Path, hora: str = "19:00", ambiente: Ambiente | None = None) 
     comando = comando_cli(ambiente, banco, "coletar", sem_console=True)
 
     if ambiente.sistema == "Windows":
+        tarefa = subprocess.list2cmdline(comando)
+        if len(tarefa) > LIMITE_TR_WINDOWS:
+            raise ErroSistema(
+                f"O comando da tarefa tem {len(tarefa)} caracteres e o Agendador de Tarefas "
+                f"aceita no máximo {LIMITE_TR_WINDOWS}. Use um banco num caminho mais curto "
+                r"(por exemplo: --banco C:\bcb\bcb.db) ou instale o Python numa pasta mais curta."
+            )
         ambiente.rodar(
             [
                 "schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", f"{h:02d}:{m:02d}",
-                "/TN", TAREFA_WINDOWS, "/TR", subprocess.list2cmdline(comando),
+                "/TN", TAREFA_WINDOWS, "/TR", tarefa,
             ]
         )  # fmt: skip
         return (
@@ -153,7 +196,8 @@ def agendar(banco: Path, hora: str = "19:00", ambiente: Ambiente | None = None) 
         )
 
     log = Path(banco).resolve().with_suffix(".log")
-    linha = f"{m} {h} * * * {_aspas(comando)} >> {_aspas([str(log)])} 2>&1 {MARCADOR_CRON}"
+    linha = f"{m} {h} * * * {_comando_cron(comando)} >> {_comando_cron([str(log)])} 2>&1"
+    linha += f" {MARCADOR_CRON}"
     ambiente.rodar(["crontab", "-"], _crontab_sem_marcador(ambiente) + linha + "\n")
     return f"Coleta agendada todos os dias às {h:02d}:{m:02d} (crontab). Registro em {log}"
 
@@ -184,9 +228,22 @@ def desagendar(ambiente: Ambiente | None = None) -> str:
 
 
 def _crontab_atual(ambiente: Ambiente) -> str:
-    r = ambiente.executar(["crontab", "-l"], None)
-    # Sem crontab ainda, "crontab -l" termina com erro: tratamos como vazio.
-    return r.stdout if r.returncode == 0 else ""
+    try:
+        r = ambiente.executar(["crontab", "-l"], None)
+    except FileNotFoundError as erro:
+        raise ErroSistema("Comando não encontrado: crontab") from erro
+    if r.returncode == 0:
+        return r.stdout
+    # Sem crontab ainda, "crontab -l" termina com erro ("no crontab for ..."):
+    # isso é o mesmo que um crontab vazio. Qualquer outra falha interrompe, porque
+    # gravar por cima de um crontab que não conseguimos ler apagaria as tarefas
+    # que o usuário já tinha.
+    detalhe = (r.stderr or r.stdout or "").strip()
+    if "no crontab" in detalhe.lower():
+        return ""
+    raise ErroSistema(
+        f"Não foi possível ler o crontab atual ({detalhe or 'sem detalhes'}); nada foi alterado."
+    )
 
 
 def _crontab_sem_marcador(ambiente: Ambiente, atual: str | None = None) -> str:
@@ -221,7 +278,7 @@ def criar_atalho(banco: Path, ambiente: Ambiente | None = None) -> str:
     if ambiente.sistema != "Linux":
         raise ErroSistema(
             "Atalho automático disponível só para Linux e Windows. "
-            f"Use o comando: {_aspas(comando_cli(ambiente, banco, 'web'))}"
+            f"Use o comando: {shlex.join(comando_cli(ambiente, banco, 'web'))}"
         )
 
     icones = ambiente.home / ".local" / "share" / "icons"
@@ -239,7 +296,7 @@ def criar_atalho(banco: Path, ambiente: Ambiente | None = None) -> str:
         "Name=Indicadores BCB\n"
         "GenericName=Indicadores econômicos\n"
         "Comment=Selic, IPCA, dólar e outros indicadores do Banco Central\n"
-        f"Exec={_aspas(comando)}\n"
+        f"Exec={_exec_desktop(comando)}\n"
         f"Icon={icone}\n"
         "Terminal=false\n"
         "Categories=Office;Finance;\n"

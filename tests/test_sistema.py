@@ -4,6 +4,7 @@ Os comandos externos (systemctl, crontab, schtasks, powershell) são registrados
 por um executor falso, e a pasta "home" é temporária.
 """
 
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -113,7 +114,7 @@ def test_agendar_com_crontab_preserva_outras_linhas(tmp_path):
     assert len(linhas) == 2
     assert linhas[1].startswith("0 20 * * * ")
     assert linhas[1].endswith("# bcb-indicadores: coleta diária")
-    assert f">> {absoluto(BANCO.with_suffix('.log'))} 2>&1" in linhas[1]
+    assert f">> {shlex.quote(str(BANCO.with_suffix('.log').resolve()))} 2>&1" in linhas[1]
 
     assert sistema.desagendar(amb) == "Agendamento removido do crontab."
     assert executor.crontab == "0 3 * * * backup.sh\n"
@@ -124,6 +125,24 @@ def test_agendar_com_crontab_vazio(tmp_path):
     executor = Executor(crontab=None)
     sistema.agendar(BANCO, "19:00", ambiente(tmp_path, systemd=False, executor=executor))
     assert executor.crontab.count("\n") == 1
+
+
+def test_crontab_ilegivel_nao_e_sobrescrito(tmp_path):
+    # Uma falha ao ler o crontab (que não seja "no crontab") não pode virar crontab vazio:
+    # gravar por cima apagaria as tarefas que o usuário já tinha.
+    executor = Executor(crontab="0 3 * * * backup.sh\n", falhar="crontab")
+    amb = ambiente(tmp_path, systemd=False, executor=executor)
+    with pytest.raises(ErroSistema, match="permissão negada"):
+        sistema.agendar(BANCO, "19:00", amb)
+    with pytest.raises(ErroSistema, match="permissão negada"):
+        sistema.desagendar(amb)
+    assert ["crontab", "-"] not in executor.comandos
+    assert executor.crontab == "0 3 * * * backup.sh\n"
+
+
+def test_comando_cron_usa_aspas_do_shell_e_escapa_porcento():
+    linha = sistema._comando_cron(["/opt/py 3/python", "/dados/100% $HOME.db"])
+    assert linha == "'/opt/py 3/python' '/dados/100\\% $HOME.db'"
 
 
 # --- agendamento: Windows ----------------------------------------------------
@@ -142,6 +161,13 @@ def test_agendar_no_windows(tmp_path):
     assert amb.executar.comandos[-1] == [
         "schtasks", "/Delete", "/F", "/TN", "bcb-indicadores coleta",
     ]  # fmt: skip
+
+
+def test_agendar_no_windows_com_comando_longo_demais(tmp_path):
+    amb = ambiente(tmp_path, sistema_op="Windows", systemd=False)
+    with pytest.raises(ErroSistema, match="no máximo 261"):
+        sistema.agendar(Path("p" * 300) / "banco.db", "08:00", amb)
+    assert amb.executar.comandos == []
 
 
 # --- atalho ------------------------------------------------------------------
@@ -185,6 +211,12 @@ def test_aspas_do_powershell_sao_escapadas():
 def test_atalho_em_sistema_nao_suportado(tmp_path):
     with pytest.raises(ErroSistema, match="só para Linux e Windows"):
         sistema.criar_atalho(BANCO, ambiente(tmp_path, sistema_op="Darwin", systemd=False))
+
+
+def test_exec_do_desktop_escapa_conforme_a_especificacao():
+    exec_ = sistema._exec_desktop(["/opt/py 3/python", "--banco", '/d/a"b $x 50%.db', "web"])
+    # Aspas: \" e \$; depois cada barra é dobrada (string do .desktop); % vira %%.
+    assert exec_ == '"/opt/py 3/python" --banco "/d/a\\\\"b \\\\$x 50%%.db" web'
 
 
 def test_aspas_no_estilo_systemd():

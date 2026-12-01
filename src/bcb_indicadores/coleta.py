@@ -108,6 +108,13 @@ def coletar_serie(
     """Baixa a série em janelas e grava tudo no banco, com commit ao final."""
     fim = ate or hoje or date.today()
     inicio = definir_inicio(conexao, serie, desde)
+    if inicio > fim and desde is None:
+        # A data inicial veio do próprio banco (coleta incremental), não do usuário.
+        raise ValueError(
+            f"O banco já tem {serie.nome} até {inicio:%d/%m/%Y}, depois da data final "
+            f"({fim:%d/%m/%Y}). Para baixar de novo um período anterior, informe também a "
+            "data inicial (--desde)."
+        )
     if inicio > fim:
         raise ValueError(
             f"Data inicial ({inicio:%d/%m/%Y}) posterior à data final ({fim:%d/%m/%Y})."
