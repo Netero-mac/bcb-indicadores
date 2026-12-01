@@ -286,3 +286,15 @@ def test_minigrafico_dos_ultimos_12_meses(url, caminho_banco):
 def test_minigrafico_vazio_sem_dados(url):
     dados = requests.get(f"{url}/api/resumo", timeout=5).json()
     assert all("minigrafico" not in s or s["minigrafico"] == [] for s in dados["series"])
+
+
+def test_erro_inesperado_vira_http_500_em_json(url, monkeypatch):
+    def quebrar(_self):
+        raise RuntimeError("banco corrompido")
+
+    monkeypatch.setattr(Aplicacao, "resumo", quebrar)
+    r = requests.get(f"{url}/api/resumo", timeout=5)
+    assert r.status_code == 500
+    assert "banco corrompido" in r.json()["erro"]
+    # O servidor continua funcionando depois do erro.
+    assert requests.get(f"{url}/", timeout=5).status_code == 200

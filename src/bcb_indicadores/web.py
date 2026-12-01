@@ -292,8 +292,34 @@ def criar_servidor(aplicacao: Aplicacao, porta: int = PORTA_PADRAO) -> Threading
 
     class Manipulador(BaseHTTPRequestHandler):
         server_version = "bcb-indicadores"
+        _respondido = False
 
         def do_GET(self) -> None:
+            self._com_tratamento(self._get)
+
+        def do_POST(self) -> None:
+            self._com_tratamento(self._post)
+
+        def _com_tratamento(self, rota: Callable[[], None]) -> None:
+            """Executa a rota; um erro inesperado vira HTTP 500 com mensagem em JSON.
+
+            Sem isso a conexão seria cortada sem resposta e a página mostraria
+            só um erro genérico de rede.
+            """
+            try:
+                rota()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # o navegador desistiu da requisição; não há a quem responder
+            except Exception as erro:
+                logger.exception("Erro ao atender %s %s", self.command, self.path)
+                if self._respondido:
+                    return  # cabeçalhos já enviados: não dá para trocar por 500
+                self._json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"erro": f"Erro interno do servidor: {erro}"},
+                )
+
+        def _get(self) -> None:
             if not self._host_valido():
                 return
             caminho = urlsplit(self.path).path
@@ -319,7 +345,7 @@ def criar_servidor(aplicacao: Aplicacao, porta: int = PORTA_PADRAO) -> Threading
             else:
                 self._json(HTTPStatus.NOT_FOUND, {"erro": "Página não encontrada."})
 
-        def do_POST(self) -> None:
+        def _post(self) -> None:
             if not self._host_valido():
                 return
             if urlsplit(self.path).path != "/api/coletar":
@@ -363,6 +389,7 @@ def criar_servidor(aplicacao: Aplicacao, porta: int = PORTA_PADRAO) -> Threading
             tipo: str,
             extras: dict[str, str] | None = None,
         ) -> None:
+            self._respondido = True
             self.send_response(status)
             self.send_header("Content-Type", tipo)
             self.send_header("Content-Length", str(len(corpo)))
