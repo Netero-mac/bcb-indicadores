@@ -1,0 +1,45 @@
+# Changelog
+
+Todas as mudanças relevantes do projeto ficam registradas aqui.
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
+e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
+
+A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
+`pyproject.toml` lê de lá). Para lançar uma versão: mova os itens de
+"Não lançado" para uma seção nova, atualize `__version__` e crie a tag
+`vX.Y.Z` (veja "Publicação no PyPI" no README).
+
+## [Não lançado]
+
+### Adicionado
+
+- Aviso de série desatualizada (sem dado novo há mais tempo que o normal para
+  a periodicidade) no comando `resumo` e na interface web.
+- Coleta pelo botão da interface roda em segundo plano, com o andamento
+  ("Selic meta, 1 de 8") exibido na página.
+
+### Alterado
+
+- Banco SQLite em modo WAL: a interface lê enquanto a coleta grava.
+- A coleta grava (commit) cada janela logo após baixá-la, sem manter a
+  transação aberta durante as requisições HTTP.
+- Erros inesperados no servidor web viram resposta HTTP 500 com a mensagem.
+
+### Corrigido
+
+- O agendamento via crontab não apaga mais o crontab existente quando
+  `crontab -l` falha por outro motivo.
+- Escapes próprios para a linha do cron e para o atalho `.desktop`.
+- Mensagem clara quando o comando agendado passa do limite do Windows.
+- Mensagem clara ao coletar com `--ate` anterior aos dados já gravados.
+
+## [0.1.0] - 2026-11-19
+
+Primeira versão: coleta incremental da API SGS do Banco Central (Selic, IPCA,
+dólar, CDI, IGP-M, euro, poupança e IBC-Br), banco SQLite, comandos `coletar`,
+`ultimos`, `resumo` e `exportar`, indicadores derivados (IPCA e IGP-M em 12
+meses, juro real), interface web local, agendamento diário, atalho no menu e
+painel publicado no GitHub Pages.
+
+[Não lançado]: https://github.com/Netero-mac/bcb-indicadores/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Netero-mac/bcb-indicadores/releases/tag/v0.1.0
