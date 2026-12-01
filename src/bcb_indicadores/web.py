@@ -8,7 +8,8 @@ Rotas:
     GET  /api/resumo                resumo de todas as séries
     GET  /api/series/<apelido>      todas as observações da série
     GET  /api/series/<apelido>.csv  a série em CSV (mesmo formato do comando ``exportar``)
-    POST /api/coletar               baixa da API o que for novo e grava no banco
+    POST /api/coletar               começa a baixar da API o que for novo (em segundo plano)
+    GET  /api/coletar               andamento da coleta e, ao terminar, o resultado
 
 ``gerar_site`` produz a mesma página como site estático (para GitHub Pages),
 com os dados em arquivos JSON e sem o botão de coleta.
@@ -94,6 +95,9 @@ class Aplicacao:
         self.caminho_banco = caminho_banco
         self._fabrica_cliente = fabrica_cliente
         self._coletando = threading.Lock()
+        # Andamento da última coleta, consultado pela página enquanto ela roda.
+        self._progresso_trava = threading.Lock()
+        self._progresso: dict = {"andamento": False, "resultados": None}
 
     def resumo(self) -> dict:
         with banco.abrir_banco(self.caminho_banco) as conexao:
@@ -154,33 +158,76 @@ class Aplicacao:
         escritor.writerows((o.data.isoformat(), str(o.valor)) for o in observacoes)
         return saida.getvalue().encode("utf-8")
 
+    def progresso(self) -> dict:
+        """Situação da coleta: em andamento (série atual, quantas faltam) ou o último resultado."""
+        with self._progresso_trava:
+            return dict(self._progresso)
+
+    def _atualizar_progresso(self, **campos: object) -> None:
+        with self._progresso_trava:
+            self._progresso.update(campos)
+
+    def iniciar_coleta(self) -> bool:
+        """Começa a coleta em segundo plano. ``False`` se já houver uma em andamento.
+
+        A primeira coleta baixa o histórico desde 2000 e leva alguns minutos; em
+        segundo plano a requisição responde na hora e a página acompanha o
+        andamento por ``progresso``.
+        """
+        if not self._coletando.acquire(blocking=False):
+            return False
+        self._atualizar_progresso(
+            andamento=True, atual=None, feitas=0, total=len(SERIES), resultados=None, erro=None
+        )
+        threading.Thread(target=self._coletar_em_segundo_plano, daemon=True).start()
+        return True
+
+    def _coletar_em_segundo_plano(self) -> None:
+        try:
+            resultado = self._coletar()
+        except Exception as erro:
+            logger.exception("Falha na coleta em segundo plano")
+            resultado = {"resultados": [], "erro": str(erro)}
+        finally:
+            self._coletando.release()
+        self._atualizar_progresso(andamento=False, atual=None, **resultado)
+
     def coletar(self) -> dict | None:
-        """Coleta todas as séries. Devolve ``None`` se já houver uma coleta em andamento."""
+        """Coleta todas as séries e espera terminar.
+
+        Devolve ``None`` se já houver uma coleta em andamento.
+        """
         if not self._coletando.acquire(blocking=False):
             return None
         try:
-            cliente = self._fabrica_cliente()
-            resultados = []
-            with banco.abrir_banco(self.caminho_banco) as conexao:
-                for serie in SERIES:
-                    try:
-                        r = coletar_serie(conexao, cliente, serie)
-                    except (ErroAPI, ValueError) as erro:
-                        resultados.append({"nome": serie.nome, "erro": str(erro)})
-                        continue
-                    resultados.append(
-                        {
-                            "nome": serie.nome,
-                            "inicio": data_br(r.inicio),
-                            "fim": data_br(r.fim),
-                            "recebidos": r.recebidos,
-                            "inseridos": r.inseridos,
-                            "atualizados": r.atualizados,
-                        }
-                    )
-            return {"resultados": resultados}
+            return self._coletar()
         finally:
             self._coletando.release()
+
+    def _coletar(self) -> dict:
+        """Coleta propriamente dita; quem chama deve estar com ``_coletando``."""
+        cliente = self._fabrica_cliente()
+        resultados = []
+        with banco.abrir_banco(self.caminho_banco) as conexao:
+            for feitas, serie in enumerate(SERIES):
+                self._atualizar_progresso(atual=serie.nome, feitas=feitas)
+                try:
+                    r = coletar_serie(conexao, cliente, serie)
+                except (ErroAPI, ValueError) as erro:
+                    resultados.append({"nome": serie.nome, "erro": str(erro)})
+                    continue
+                resultados.append(
+                    {
+                        "nome": serie.nome,
+                        "inicio": data_br(r.inicio),
+                        "fim": data_br(r.fim),
+                        "recebidos": r.recebidos,
+                        "inseridos": r.inseridos,
+                        "atualizados": r.atualizados,
+                    }
+                )
+        self._atualizar_progresso(feitas=len(SERIES))
+        return {"resultados": resultados}
 
 
 def _minigrafico(observacoes: list) -> list[float]:
@@ -325,6 +372,8 @@ def criar_servidor(aplicacao: Aplicacao, porta: int = PORTA_PADRAO) -> Threading
             caminho = urlsplit(self.path).path
             if caminho in ("/", "/index.html"):
                 self._responder(HTTPStatus.OK, _pagina(), "text/html; charset=utf-8")
+            elif caminho == "/api/coletar":
+                self._json(HTTPStatus.OK, aplicacao.progresso())
             elif caminho == "/api/resumo":
                 self._json(HTTPStatus.OK, aplicacao.resumo())
             elif caminho.startswith("/api/series/"):
@@ -354,11 +403,10 @@ def criar_servidor(aplicacao: Aplicacao, porta: int = PORTA_PADRAO) -> Threading
             if self.headers.get(CABECALHO_ACAO) != "1":
                 self._json(HTTPStatus.FORBIDDEN, {"erro": "Requisição recusada."})
                 return
-            resultado = aplicacao.coletar()
-            if resultado is None:
-                self._json(HTTPStatus.CONFLICT, {"erro": "Já existe uma coleta em andamento."})
+            if aplicacao.iniciar_coleta():
+                self._json(HTTPStatus.ACCEPTED, aplicacao.progresso())
             else:
-                self._json(HTTPStatus.OK, resultado)
+                self._json(HTTPStatus.CONFLICT, {"erro": "Já existe uma coleta em andamento."})
 
         def _host_valido(self) -> bool:
             # Protege contra "DNS rebinding": só aceita o próprio endereço local.

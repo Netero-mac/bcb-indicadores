@@ -1039,13 +1039,26 @@ window.addEventListener("hashchange", () => {
 if (ESTATICO) {
   $("btn-coletar").hidden = true;
 } else {
-  $("btn-coletar").addEventListener("click", async () => {
-    const botao = $("btn-coletar");
+  const botao = $("btn-coletar");
+  const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  let acompanhando = false;
+
+  /** Consulta o andamento até a coleta (que roda em segundo plano no servidor) terminar. */
+  async function acompanharColeta() {
+    if (acompanhando) return;
+    acompanhando = true;
     botao.disabled = true;
     botao.lastElementChild.textContent = "Atualizando…";
-    aviso("Baixando dados novos da API do Banco Central…");
     try {
-      const { resultados } = await api("/api/coletar", { method: "POST", headers: { "X-BCB-Indicadores": "1" } });
+      let p = await api("/api/coletar");
+      while (p.andamento) {
+        const etapa = p.atual ? `${escapar(p.atual)} (${p.feitas + 1} de ${p.total})` : "preparando";
+        aviso(`Baixando dados novos da API do Banco Central: ${etapa}…`);
+        await esperar(1000);
+        p = await api("/api/coletar");
+      }
+      if (p.erro) throw new Error(p.erro);
+      const resultados = p.resultados || [];
       const erros = resultados.filter((r) => r.erro);
       const novos = resultados.reduce((t, r) => t + (r.inseridos || 0), 0);
       const atualizados = resultados.reduce((t, r) => t + (r.atualizados || 0), 0);
@@ -1057,10 +1070,24 @@ if (ESTATICO) {
     } catch (e) {
       aviso(`Não foi possível atualizar: ${escapar(e.message)}`, true);
     } finally {
+      acompanhando = false;
       botao.disabled = false;
       botao.lastElementChild.textContent = "Atualizar dados";
     }
+  }
+
+  botao.addEventListener("click", async () => {
+    try {
+      await api("/api/coletar", { method: "POST", headers: { "X-BCB-Indicadores": "1" } });
+    } catch (e) {
+      // 409: já havia uma coleta (por exemplo, de outra aba); só acompanha.
+      if (!/andamento/.test(e.message)) { aviso(`Não foi possível atualizar: ${escapar(e.message)}`, true); return; }
+    }
+    await acompanharColeta();
   });
+
+  // Se a página abrir com uma coleta já rodando (outra aba), mostra o andamento.
+  api("/api/coletar").then((p) => { if (p.andamento) acompanharColeta(); }).catch(() => {});
 }
 
 let espera;

@@ -1,6 +1,7 @@
 """Testes da interface web: servidor real numa porta livre, banco temporário e cliente falso."""
 
 import threading
+import time
 
 import pytest
 import requests
@@ -45,6 +46,17 @@ def gravar_dados(caminho_banco):
 
 def coletar(url):
     return requests.post(f"{url}/api/coletar", headers={CABECALHO_ACAO: "1"}, timeout=10)
+
+
+def esperar_coleta(url, limite=10.0):
+    """Consulta o andamento até a coleta em segundo plano terminar."""
+    fim = time.monotonic() + limite
+    while time.monotonic() < fim:
+        progresso = requests.get(f"{url}/api/coletar", timeout=5).json()
+        if not progresso["andamento"]:
+            return progresso
+        time.sleep(0.05)
+    raise AssertionError("a coleta não terminou a tempo")
 
 
 def test_pagina_inicial(url):
@@ -113,8 +125,11 @@ def test_rota_inexistente(url):
 
 def test_coletar_grava_no_banco(url, cliente):
     r = coletar(url)
-    assert r.status_code == 200
-    resultados = {item["nome"]: item for item in r.json()["resultados"]}
+    assert r.status_code == 202  # aceita na hora; a coleta segue em segundo plano
+    assert r.json()["andamento"] is True
+    progresso = esperar_coleta(url)
+    assert progresso["feitas"] == progresso["total"] == len(SERIES)
+    resultados = {item["nome"]: item for item in progresso["resultados"]}
     assert resultados["Selic meta"]["inseridos"] == 2
     assert resultados["IPCA mensal"]["inseridos"] == 0
     assert {codigo for codigo, *_ in cliente.chamadas} == {s.codigo for s in SERIES}
@@ -298,3 +313,48 @@ def test_erro_inesperado_vira_http_500_em_json(url, monkeypatch):
     assert "banco corrompido" in r.json()["erro"]
     # O servidor continua funcionando depois do erro.
     assert requests.get(f"{url}/", timeout=5).status_code == 200
+
+
+def test_progresso_antes_de_qualquer_coleta(url):
+    progresso = requests.get(f"{url}/api/coletar", timeout=5).json()
+    assert progresso == {"andamento": False, "resultados": None}
+
+
+def test_coleta_em_segundo_plano_mostra_serie_atual_e_recusa_outra(caminho_banco):
+    liberar = threading.Event()
+    comecou = threading.Event()
+
+    class ClienteLento(ClienteFalso):
+        def buscar(self, codigo, inicio, fim):
+            comecou.set()
+            liberar.wait(5)
+            return super().buscar(codigo, inicio, fim)
+
+    app = Aplicacao(caminho_banco, lambda: ClienteLento(DADOS))
+    assert app.iniciar_coleta() is True
+    assert comecou.wait(5)
+    progresso = app.progresso()
+    assert progresso["andamento"] is True
+    assert progresso["atual"] == SERIES[0].nome
+    assert app.iniciar_coleta() is False  # uma de cada vez
+    liberar.set()
+
+    fim = time.monotonic() + 5
+    while app.progresso()["andamento"] and time.monotonic() < fim:
+        time.sleep(0.02)
+    assert app.progresso()["andamento"] is False
+    assert len(app.progresso()["resultados"]) == len(SERIES)
+    assert app.iniciar_coleta() is True  # a trava foi liberada
+
+
+def test_falha_inesperada_na_coleta_libera_a_trava(caminho_banco):
+    def fabrica_quebrada():
+        raise RuntimeError("sem rede")
+
+    app = Aplicacao(caminho_banco, fabrica_quebrada)
+    assert app.iniciar_coleta() is True
+    fim = time.monotonic() + 5
+    while app.progresso()["andamento"] and time.monotonic() < fim:
+        time.sleep(0.02)
+    assert app.progresso()["erro"] == "sem rede"
+    assert app.iniciar_coleta() is True
