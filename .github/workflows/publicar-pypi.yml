@@ -16,8 +16,8 @@ jobs:
     name: Construir o pacote
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Conferir se a tag bate com a versão do pacote
@@ -32,7 +32,7 @@ jobs:
           pip install build twine
           python -m build
           twine check dist/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pacote
           path: dist/
@@ -47,7 +47,7 @@ jobs:
     permissions:
       id-token: write  # exigido pelo trusted publishing
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: pacote
           path: dist/
