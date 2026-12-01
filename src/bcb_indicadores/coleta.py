@@ -105,7 +105,11 @@ def coletar_serie(
     ate: date | None = None,
     hoje: date | None = None,
 ) -> ResultadoColeta:
-    """Baixa a série em janelas e grava tudo no banco, com commit ao final."""
+    """Baixa a série em janelas e grava cada uma no banco, com commit logo em seguida.
+
+    A transação só fica aberta durante a gravação, nunca durante a requisição
+    HTTP (que pode levar dezenas de segundos), para não segurar o banco.
+    """
     fim = ate or hoje or date.today()
     inicio = definir_inicio(conexao, serie, desde)
     if inicio > fim and desde is None:
@@ -124,10 +128,11 @@ def coletar_serie(
     for inicio_janela, fim_janela in janelas(inicio, fim):
         observacoes = buscar_janela(cliente, serie.codigo, inicio_janela, fim_janela)
         resultado = banco.gravar(conexao, serie.codigo, observacoes)
+        # Commit por janela: o que já foi baixado fica salvo mesmo que a próxima
+        # janela falhe (a gravação é idempotente, então repetir não duplica nada).
+        conexao.commit()
         recebidos += len(observacoes)
         inseridos += resultado.inseridos
         atualizados += resultado.atualizados
 
-    # Commit por série: se a próxima série falhar, o que já foi baixado fica salvo.
-    conexao.commit()
     return ResultadoColeta(serie, inicio, fim, recebidos, inseridos, atualizados)

@@ -18,6 +18,9 @@ dist/
 
 # Bancos SQLite e exportações geradas localmente
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 *.sqlite
 *.sqlite3
 *.csv

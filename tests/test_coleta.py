@@ -179,3 +179,21 @@ def test_coleta_com_ate_antes_dos_dados_gravados_explica_o_motivo(conexao):
     coletar_serie(conexao, cliente, DOLAR, hoje=HOJE)
     with pytest.raises(ValueError, match=r"já tem .* informe também a data inicial"):
         coletar_serie(conexao, cliente, DOLAR, ate=date(2020, 1, 1), hoje=HOJE)
+
+
+def test_janelas_ja_gravadas_ficam_salvas_se_outra_falhar(tmp_path):
+    class FalhaNaSegunda(ClienteFalso):
+        def buscar(self, codigo, inicio, fim):
+            if len(self.chamadas) == 1:
+                self.chamadas.append((codigo, inicio, fim))
+                raise ErroAPI("HTTP 503")
+            return super().buscar(codigo, inicio, fim)
+
+    caminho = tmp_path / "x.db"
+    cliente = FalhaNaSegunda({1: [obs("2001-01-02", "1.9"), obs("2015-01-02", "2.7")]})
+    with banco.abrir_banco(caminho) as conexao, pytest.raises(ErroAPI):
+        coletar_serie(conexao, cliente, DOLAR, hoje=HOJE)
+
+    # Outra conexão já enxerga a primeira janela (2000-2009), gravada com commit.
+    with banco.abrir_banco(caminho) as outra:
+        assert banco.listar(outra, DOLAR.codigo) == [obs("2001-01-02", "1.9")]

@@ -8,6 +8,9 @@ Decisões de modelagem:
   preservando as casas decimais publicadas pelo BCB (ex.: "0.051660").
 - A chave primária (codigo, data) garante no máximo um valor por série e dia,
   o que torna a gravação idempotente.
+- Modo WAL: a interface web pode ler enquanto a coleta (do botão ou agendada)
+  grava, sem uma bloquear a outra. ``TEMPO_ESPERA`` cobre o caso raro de duas
+  gravações ao mesmo tempo.
 """
 
 from __future__ import annotations
@@ -44,6 +47,10 @@ ON CONFLICT (codigo, data) DO UPDATE
 """
 
 
+# Segundos que uma conexão espera por outra que está gravando antes de desistir.
+TEMPO_ESPERA = 30
+
+
 @dataclass(frozen=True)
 class ResultadoGravacao:
     """Quantas linhas foram realmente inseridas ou atualizadas."""
@@ -54,7 +61,9 @@ class ResultadoGravacao:
 
 def conectar(caminho: str | Path) -> sqlite3.Connection:
     """Abre (ou cria) o banco e garante que a tabela exista."""
-    conexao = sqlite3.connect(caminho)
+    conexao = sqlite3.connect(caminho, timeout=TEMPO_ESPERA)
+    # Em bancos em memória o SQLite ignora o pedido e mantém o modo "memory".
+    conexao.execute("PRAGMA journal_mode=WAL")
     conexao.executescript(SCHEMA)
     return conexao
 

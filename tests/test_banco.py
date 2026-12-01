@@ -104,3 +104,24 @@ def test_abrir_banco_desfaz_alteracoes_se_houver_erro(tmp_path):
 
     with banco.abrir_banco(caminho) as conexao:
         assert banco.contar(conexao, 1) == 0
+
+
+def test_banco_em_arquivo_usa_wal(tmp_path):
+    with banco.abrir_banco(tmp_path / "x.db") as conexao:
+        (modo,) = conexao.execute("PRAGMA journal_mode").fetchone()
+    assert modo == "wal"
+
+
+def test_leitura_nao_espera_gravacao_em_andamento(tmp_path):
+    caminho = tmp_path / "x.db"
+    escritor = banco.conectar(caminho)
+    leitor = banco.conectar(caminho)
+    leitor.execute("PRAGMA busy_timeout = 0")  # falharia na hora se ficasse bloqueado
+    try:
+        banco.gravar(escritor, 1, LOTE)  # transação aberta, ainda sem commit
+        assert banco.contar(leitor, 1) == 0  # lê a versão anterior, sem esperar
+        escritor.commit()
+        assert banco.contar(leitor, 1) == 3
+    finally:
+        escritor.close()
+        leitor.close()
