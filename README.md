@@ -446,7 +446,9 @@ Para lançar uma versão:
    git push origin main v0.2.0
    ```
 
-O workflow confere se a tag bate com `__version__` antes de publicar.
+O workflow confere se a tag bate com `__version__` e se a versão tem seção no
+`CHANGELOG.md` antes de publicar. Depois de enviar ao PyPI, cria a Release no GitHub
+com as notas dessa seção e os arquivos do pacote.
 
 ## Decisões técnicas
 

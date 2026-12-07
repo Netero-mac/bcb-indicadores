@@ -1,6 +1,7 @@
 name: Publicar no PyPI
 
-# Roda quando uma tag de versão (ex.: v0.2.0) é enviada ao GitHub.
+# Roda quando uma tag de versão (ex.: v0.2.0) é enviada ao GitHub: publica no
+# PyPI e cria a Release no GitHub com as notas da versão tiradas do CHANGELOG.
 # Usa "trusted publishing": o PyPI confia neste workflow, sem senha nem token
 # guardados no repositório. Configuração única descrita no README
 # ("Publicação no PyPI").
@@ -27,6 +28,24 @@ jobs:
             echo "::error::A tag $GITHUB_REF_NAME não corresponde a __version__ = $versao"
             exit 1
           fi
+      - name: Extrair as notas da versão do CHANGELOG
+        # Tudo entre "## [X.Y.Z]" e a próxima seção. Falha antes de publicar se
+        # a versão não estiver no CHANGELOG (esqueceu de mover o "Não lançado").
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          awk -v v="$versao" '
+            /^\[[^]]+\]: /{ if (dentro) exit }
+            /^## \[/{ if (dentro) exit; if (index($0, "## [" v "]") == 1) { dentro=1; next } }
+            dentro' CHANGELOG.md | sed -e '/./,$!d' > notas.md
+          if [ ! -s notas.md ]; then
+            echo "::error::A versão $versao não tem seção no CHANGELOG.md"
+            exit 1
+          fi
+          cat notas.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notas
+          path: notas.md
       - name: Construir sdist e wheel
         run: |
           pip install build twine
@@ -52,3 +71,22 @@ jobs:
           name: pacote
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    name: Criar a Release no GitHub
+    needs: publicar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # criar a Release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: .
+      - name: Criar a Release com as notas e os arquivos do pacote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" pacote/*
+          --repo "$GITHUB_REPOSITORY"
+          --title "$GITHUB_REF_NAME"
+          --notes-file notas/notas.md
