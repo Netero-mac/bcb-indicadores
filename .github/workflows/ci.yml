@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   lint:
-    name: Ruff (lint e formatação)
+    name: Ruff e mypy (lint, formatação e tipos)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -23,6 +23,8 @@ jobs:
         run: ruff check --output-format=github .
       - name: ruff format --check
         run: ruff format --check .
+      - name: mypy (tipos)
+        run: mypy
 
   testes:
     name: Testes (${{ matrix.os }}, Python ${{ matrix.python }})

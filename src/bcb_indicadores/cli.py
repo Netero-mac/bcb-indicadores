@@ -354,7 +354,7 @@ def main(argv: Sequence[str] | None = None, cliente: Cliente | None = None) -> i
         format="%(levelname)s %(name)s: %(message)s",
     )
     try:
-        return args.funcao(args, cliente)
+        return int(args.funcao(args, cliente))
     except KeyboardInterrupt:
         print("\nInterrompido pelo usuário.", file=sys.stderr)
         return 130

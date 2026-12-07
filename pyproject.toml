@@ -14,7 +14,7 @@ keywords = ["banco central", "sgs", "selic", "ipca", "cdi", "dolar", "sqlite"]
 dependencies = ["requests>=2.31"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11", "types-requests"]
 # Testes da página num navegador (tests/test_pagina.py); depois: playwright install chromium
 navegador = ["playwright>=1.45"]
 
@@ -38,6 +38,15 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+[tool.mypy]
+files = ["src"]
+python_version = "3.12"
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+no_implicit_optional = true
+strict_equality = true
 
 [tool.ruff]
 line-length = 100

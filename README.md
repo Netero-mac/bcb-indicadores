@@ -321,6 +321,7 @@ pytest               # testes, sem acesso à internet
 pytest --cov         # o mesmo, com relatório de cobertura (~95%)
 ruff check .         # lint
 ruff format --check .
+mypy                 # verificação de tipos
 ```
 
 Os testes da página (HTML e JavaScript) rodam num Chromium de verdade, com o
@@ -332,7 +333,7 @@ playwright install chromium
 pytest tests/test_pagina.py
 ```
 
-No GitHub Actions o CI roda o lint, os testes em Linux, Windows e macOS com
+No GitHub Actions o CI roda o lint, a verificação de tipos, os testes em Linux, Windows e macOS com
 Python 3.12 e 3.13 e os testes da página. O Dependabot abre pull requests
 semanais para atualizar as Actions e as dependências.
 

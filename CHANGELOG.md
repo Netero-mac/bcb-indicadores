@@ -20,6 +20,7 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Alterado
 
+- Verificação de tipos com mypy no CI (`mypy`).
 - Banco SQLite em modo WAL: a interface lê enquanto a coleta grava.
 - A coleta grava (commit) cada janela logo após baixá-la, sem manter a
   transação aberta durante as requisições HTTP.

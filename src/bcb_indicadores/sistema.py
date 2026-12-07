@@ -36,7 +36,9 @@ class ErroSistema(Exception):
     """Falha ao configurar o sistema operacional (mensagem pronta para o usuário)."""
 
 
-def _executar(comando: Sequence[str], entrada: str | None = None) -> subprocess.CompletedProcess:
+def _executar(
+    comando: Sequence[str], entrada: str | None = None
+) -> subprocess.CompletedProcess[str]:
     # Lista de argumentos, sem shell: nada é interpretado como comando.
     return subprocess.run(list(comando), input=entrada, capture_output=True, text=True, check=False)
 
@@ -46,7 +48,7 @@ class Ambiente:
     sistema: str = field(default_factory=platform.system)  # "Linux", "Windows", "Darwin"
     home: Path = field(default_factory=Path.home)
     python: str = sys.executable
-    executar: Callable[..., subprocess.CompletedProcess] = _executar
+    executar: Callable[..., subprocess.CompletedProcess[str]] = _executar
     tem_systemd: bool | None = None
     appdata: Path | None = None  # Windows: pasta "Roaming" (onde fica o Menu Iniciar)
 
@@ -323,6 +325,7 @@ def remover_atalho(ambiente: Ambiente | None = None) -> str:
 
 
 def _menu_iniciar(ambiente: Ambiente) -> Path:
+    assert ambiente.appdata is not None  # preenchido em Ambiente.__post_init__
     return ambiente.appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs"
 
 

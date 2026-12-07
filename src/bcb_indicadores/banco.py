@@ -99,7 +99,7 @@ def contar(conexao: sqlite3.Connection, codigo: int) -> int:
     (total,) = conexao.execute(
         "SELECT COUNT(*) FROM observacoes WHERE codigo = ?", (codigo,)
     ).fetchone()
-    return total
+    return int(total)
 
 
 def ultima_data(conexao: sqlite3.Connection, codigo: int) -> date | None:

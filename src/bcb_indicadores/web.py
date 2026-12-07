@@ -207,7 +207,7 @@ class Aplicacao:
     def _coletar(self) -> dict:
         """Coleta propriamente dita; quem chama deve estar com ``_coletando``."""
         cliente = self._fabrica_cliente()
-        resultados = []
+        resultados: list[dict[str, object]] = []
         with banco.abrir_banco(self.caminho_banco) as conexao:
             for feitas, serie in enumerate(SERIES):
                 self._atualizar_progresso(atual=serie.nome, feitas=feitas)
@@ -242,9 +242,9 @@ def _minigrafico(observacoes: list) -> list[float]:
 def _resumo_json(r: ResumoSerie, total: int, ultimos_12m: list | None = None) -> dict:
     serie = r.serie
     derivada = isinstance(serie, Derivada)
-    dados = {
+    dados: dict[str, object] = {
         "apelido": serie.apelido,
-        "codigo": None if derivada else serie.codigo,
+        "codigo": serie.codigo if isinstance(serie, Serie) else None,
         "derivada": derivada,
         "descricao": serie.descricao or None,
         "nome": serie.nome,
@@ -276,7 +276,8 @@ def _resumo_json(r: ResumoSerie, total: int, ultimos_12m: list | None = None) ->
         "valor_br": numero_br(r.ultima.valor, serie.casas),
     }
     dados["variacao_12m"] = variacao
-    dados["sinal_variacao"] = (r.variacao_12m > 0) - (r.variacao_12m < 0) if variacao else 0
+    delta = r.variacao_12m
+    dados["sinal_variacao"] = (delta > 0) - (delta < 0) if delta is not None else 0
     dados["media_12m"] = numero_br(r.media_12m, serie.casas)
     dados["detalhe"] = ["Média 12m", dados["media_12m"]]
     dados["minigrafico"] = _minigrafico(ultimos_12m or [])
@@ -324,7 +325,7 @@ def gerar_site(caminho_banco: str | Path, pasta: str | Path) -> int:
     resumo["banco"] = None  # não publica o caminho do arquivo local
     _gravar_json(dados / "resumo.json", resumo)
 
-    indicadores = [*SERIES, *DERIVADAS]
+    indicadores: list[Indicador] = [*SERIES, *DERIVADAS]
     for serie in indicadores:
         _gravar_json(dados / f"{serie.apelido}.json", aplicacao.observacoes(serie))
         (dados / f"{serie.apelido}.csv").write_bytes(aplicacao.csv(serie))
