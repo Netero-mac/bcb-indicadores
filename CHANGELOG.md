@@ -27,6 +27,9 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Corrigido
 
+- No painel publicado (site estático), o aviso de série desatualizada é
+  calculado no navegador com a data de hoje. Antes ele ficava congelado no
+  dia da geração e nunca aparecia se a publicação automática parasse.
 - O agendamento via crontab não apaga mais o crontab existente quando
   `crontab -l` falha por outro motivo.
 - Escapes próprios para a linha do cron e para o atalho `.desktop`.

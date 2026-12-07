@@ -474,6 +474,12 @@ function vigente(pontos, ms) {
   while (lo <= hi) { const m = (lo + hi) >> 1; if (pontos[m][0] <= ms) { achado = pontos[m]; lo = m + 1; } else hi = m - 1; }
   return achado;
 }
+/** Dias corridos entre a data ISO (AAAA-MM-DD) e hoje, no fuso do navegador. */
+function diasDesde(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const hoje = new Date();
+  return Math.round((Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) - Date.UTC(a, m - 1, d)) / 86400000);
+}
 const seta = (sinal) => (sinal > 0 ? "▲" : sinal < 0 ? "▼" : "■");
 
 // ---------- carregamento ----------
@@ -484,6 +490,9 @@ async function carregarResumo() {
   const quando = gerado.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   $("status-texto").textContent = `Atualizado em ${quando}`;
   $("banco").textContent = ESTATICO ? "" : `Banco local: ${estado.resumo.banco}`;
+  for (const s of estado.resumo.series) {
+    if (s.ultima) s.desatualizada = diasDesde(s.ultima.data) > s.defasagem_maxima;
+  }
   const atrasadas = estado.resumo.series.filter((s) => s.desatualizada);
   if (atrasadas.length) {
     const nomes = atrasadas.map((s) => `${escapar(s.nome)} (último dado em ${escapar(s.ultima.data_br)})`).join(", ");

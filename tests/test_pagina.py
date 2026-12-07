@@ -9,6 +9,7 @@ São pulados se o Playwright não estiver instalado. Para rodar:
 
 import functools
 import threading
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -124,6 +125,35 @@ def test_site_estatico(pagina, caminho_banco, tmp_path):
         # No site publicado não há coleta nem caminho do banco local.
         sync_api.expect(pagina.locator("#btn-coletar")).to_be_hidden()
         sync_api.expect(pagina.locator("#banco")).to_have_text("")
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+
+
+def test_site_estatico_avisa_serie_desatualizada_com_a_data_de_hoje(
+    pagina, caminho_banco, tmp_path
+):
+    # O site é gerado com dados até 10/09/2026, mas quem decide se a série está
+    # desatualizada é o navegador, com a data de hoje: se a publicação parar, o
+    # aviso aparece mesmo com o JSON antigo.
+    pasta = tmp_path / "site"
+    gerar_site(caminho_banco, pasta)
+    manipulador = functools.partial(SimpleHTTPRequestHandler, directory=str(pasta))
+    manipulador.log_message = lambda *_a: None
+    servidor = ThreadingHTTPServer(("127.0.0.1", 0), manipulador)
+    try:
+        endereco = _servir(servidor) + "/"
+        pagina.clock.set_fixed_time(datetime(2026, 9, 15, 12))
+        pagina.goto(endereco)
+        sync_api.expect(pagina.locator("#det-nome")).to_have_text("Selic meta")
+        sync_api.expect(pagina.locator("#avisos")).not_to_contain_text("Sem dados novos")
+
+        pagina.clock.set_fixed_time(datetime(2026, 12, 20, 12))
+        pagina.reload()
+        sync_api.expect(pagina.locator("#avisos")).to_contain_text("Sem dados novos")
+        sync_api.expect(pagina.locator('.cartao[data-apelido="selic"]')).to_contain_text(
+            "Desatualizada"
+        )
     finally:
         servidor.shutdown()
         servidor.server_close()

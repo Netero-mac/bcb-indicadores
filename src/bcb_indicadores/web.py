@@ -252,6 +252,9 @@ def _resumo_json(r: ResumoSerie, total: int, ultimos_12m: list | None = None) ->
         "periodicidade": serie.periodicidade,
         "casas": serie.casas,
         "eh_taxa": serie.eh_taxa,
+        # A página refaz a conta de "desatualizada" com a data de hoje: no site
+        # estático o JSON fica parado se a publicação automática parar.
+        "defasagem_maxima": serie.defasagem_maxima,
         "total": total,
         "ultima": None,
     }
