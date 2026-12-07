@@ -1,11 +1,14 @@
 name: Publicar painel
 
 # Coleta os dados do Banco Central e publica a interface no GitHub Pages:
-# todo dia às 19h30 (horário de Brasília), quando a interface muda na main
-# e manualmente pela aba Actions ("Run workflow").
+# todo dia por volta das 19h47 (horário de Brasília), quando a interface muda
+# na main e manualmente pela aba Actions ("Run workflow").
 on:
   schedule:
-    - cron: "30 22 * * *"
+    # Minuto "quebrado" de propósito: o GitHub atrasa (às vezes em horas) os
+    # agendamentos em horários cheios ou meias horas, quando muitos repositórios
+    # disparam ao mesmo tempo. Com "30 22" as execuções saíam entre 0h e 8h.
+    - cron: "47 22 * * *"
   push:
     branches: [main]
     paths:
