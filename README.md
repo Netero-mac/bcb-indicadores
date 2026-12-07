@@ -394,7 +394,9 @@ pytest tests/test_pagina.py
 
 No GitHub Actions o CI roda o lint, a verificação de tipos, os testes em Linux, Windows e macOS com
 Python 3.12 e 3.13 e os testes da página. O Dependabot abre pull requests
-semanais para atualizar as Actions e as dependências.
+semanais para atualizar as Actions e as dependências, e o CodeQL procura
+vulnerabilidades no Python, no JavaScript da página e nos workflows (alertas em
+**Security → Code scanning**).
 
 Os testes não dependem da rede: as respostas da API em `tests/fixtures/` foram
 gravadas da API real (inclusive os casos de erro), e o cliente HTTP é simulado
@@ -492,7 +494,8 @@ O workflow confere se a tag bate com `__version__` antes de publicar.
 ```text
 bcb-indicadores/
 ├── .github/workflows/
-│   ├── ci.yml                  # ruff, pytest (Linux, Windows, macOS) e testes da página
+│   ├── ci.yml                  # ruff, mypy, pytest (Linux, Windows, macOS) e testes da página
+│   ├── codeql.yml              # análise de segurança (CodeQL)
 │   ├── pages.yml               # coleta diária e publicação no GitHub Pages
 │   └── publicar-pypi.yml       # publica no PyPI ao enviar uma tag de versão
 ├── .github/dependabot.yml      # atualizações semanais de Actions e dependências
