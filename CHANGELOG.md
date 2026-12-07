@@ -27,6 +27,8 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Corrigido
 
+- Falha na coleta do painel publicado não passa mais despercebida: o painel
+  é publicado com os dados que houver e a execução termina como falha.
 - No painel publicado (site estático), o aviso de série desatualizada é
   calculado no navegador com a data de hoje. Antes ele ficava congelado no
   dia da geração e nunca aparecia se a publicação automática parasse.

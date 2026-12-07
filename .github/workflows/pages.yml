@@ -30,6 +30,8 @@ jobs:
   gerar:
     name: Coletar e gerar o site
     runs-on: ubuntu-latest
+    outputs:
+      coleta: ${{ steps.coletar.outcome }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -49,8 +51,11 @@ jobs:
           restore-keys: banco-
 
       - name: Coletar
-        # Se uma série falhar (API instável), publica as demais mesmo assim.
-        run: bcb-indicadores coletar || echo "::warning::Alguma série falhou na coleta; veja o log acima."
+        id: coletar
+        # Se uma série falhar (API instável), publica as demais mesmo assim; o
+        # job "conferir-coleta" marca a execução como falha depois da publicação.
+        continue-on-error: true
+        run: bcb-indicadores coletar
 
       - name: Conferir dados
         # Falha (e não publica) se o banco estiver vazio, para nunca trocar um
@@ -75,3 +80,15 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # Publicar com dados parciais é melhor que não publicar, mas a falha não pode
+  # passar despercebida: este job falha a execução (e o GitHub avisa por e-mail).
+  conferir-coleta:
+    name: Conferir a coleta
+    needs: [gerar, publicar]
+    if: needs.gerar.outputs.coleta == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Alguma série falhou na coleta; o painel foi publicado com os dados que havia. Veja o log do job 'Coletar e gerar o site'."
+          exit 1

@@ -290,7 +290,9 @@ O workflow `.github/workflows/pages.yml` faz isso sozinho no GitHub Actions, tod
 19h47 (horário de Brasília), quando a interface muda na `main` ou manualmente pela aba
 **Actions → Publicar painel → Run workflow**. O banco fica no cache do Actions, então
 cada execução só baixa o que é novo. Se o banco estiver vazio, a publicação é cancelada,
-para nunca trocar um painel com dados por um vazio.
+para nunca trocar um painel com dados por um vazio. Se só algumas séries falharem, o
+painel é publicado com o que houver e a execução termina marcada como falha, para o
+GitHub avisar por e-mail.
 
 O horário é aproximado: o GitHub não garante a hora exata dos agendamentos e, em
 momentos de muita demanda, pode atrasá-los em algumas horas.
