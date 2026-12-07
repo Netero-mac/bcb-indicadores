@@ -194,7 +194,7 @@ def test_site_estatico(db, cliente, tmp_path, capsys):
     rodar(db, "coletar", *PERIODO, cliente=cliente)
     saida = tmp_path / "site"
     assert rodar(db, "site", "--saida", str(saida)) == 0
-    assert "Site com 11 indicadores" in capsys.readouterr().out
+    assert "Site com 16 indicadores" in capsys.readouterr().out
     assert (saida / ".nojekyll").exists()
     assert "window.BCB_ESTATICO = true" in (saida / "index.html").read_text()
     assert (saida / "dados" / "juroreal.json").exists()

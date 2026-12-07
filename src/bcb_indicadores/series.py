@@ -102,6 +102,60 @@ SERIES: tuple[Serie, ...] = (
         "Índice de Atividade Econômica do Banco Central, prévia do PIB. Com ajuste sazonal.",
         defasagem_maxima=120,
     ),
+    # O IPCA-15 do mês sai no próprio mês (por volta do dia 25), antes do IPCA.
+    Serie(
+        7478,
+        "ipca15",
+        "IPCA-15 mensal",
+        "% a.m.",
+        "mensal",
+        2,
+        "Prévia da inflação oficial (IBGE): preços coletados do dia 16 do mês anterior ao 15.",
+        defasagem_maxima=60,
+    ),
+    Serie(
+        188,
+        "inpc",
+        "INPC mensal",
+        "% a.m.",
+        "mensal",
+        2,
+        "Inflação das famílias com renda de 1 a 5 salários mínimos (IBGE). Corrige o "
+        "salário mínimo e benefícios do INSS.",
+        defasagem_maxima=75,
+    ),
+    # TR: uma taxa por dia de início do período de um mês (a API traz também o fim).
+    Serie(
+        226,
+        "tr",
+        "TR",
+        "% a.m.",
+        "diária",
+        4,
+        "Taxa Referencial, usada na correção da poupança, do FGTS e de financiamentos "
+        "imobiliários. Cada valor vale por um mês a partir da data.",
+    ),
+    Serie(
+        13621,
+        "reservas",
+        "Reservas internacionais",
+        "US$ mi",
+        "diária",
+        0,
+        "Reservas em moeda estrangeira do Banco Central, em milhões de dólares "
+        "(conceito liquidez).",
+    ),
+    # PNAD Contínua: trimestre móvel terminado no mês da data; sai cerca de 2 meses depois.
+    Serie(
+        24369,
+        "desemprego",
+        "Desemprego (PNAD)",
+        "%",
+        "mensal",
+        1,
+        "Taxa de desocupação da PNAD Contínua (IBGE), no trimestre móvel terminado no mês.",
+        defasagem_maxima=100,
+    ),
 )
 
 

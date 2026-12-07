@@ -13,6 +13,8 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Adicionado
 
+- Cinco séries novas: IPCA-15, INPC, TR, reservas internacionais e taxa de
+  desemprego (PNAD Contínua), também nas abas da interface.
 - Comando `verificar`: aponta buracos nas séries, séries paradas e se a API
   do BCB responde; termina com código 1 se houver problema.
 - `exportar --formato excel`: CSV com ponto e vírgula, vírgula decimal e
@@ -21,7 +23,7 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 - Aviso de série desatualizada (sem dado novo há mais tempo que o normal para
   a periodicidade) no comando `resumo` e na interface web.
 - Coleta pelo botão da interface roda em segundo plano, com o andamento
-  ("Selic meta, 1 de 8") exibido na página.
+  ("Selic meta, 1 de 13") exibido na página.
 
 ### Alterado
 

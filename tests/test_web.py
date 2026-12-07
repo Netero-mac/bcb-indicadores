@@ -69,11 +69,12 @@ def test_pagina_inicial(url):
 def test_resumo_com_banco_vazio(url):
     dados = requests.get(f"{url}/api/resumo", timeout=5).json()
     assert [s["apelido"] for s in dados["series"]] == [
-        "selic", "cdi", "juroreal", "poupanca",
-        "ipca", "ipca12m", "igpm", "igpm12m",
-        "dolar", "euro", "ibcbr",
+        "selic", "cdi", "juroreal", "poupanca", "tr",
+        "ipca", "ipca12m", "ipca15", "inpc", "igpm", "igpm12m",
+        "dolar", "euro", "reservas", "ibcbr", "desemprego",
     ]  # fmt: skip
-    assert [s["grupo"] for s in dados["series"]][::4] == ["Juros", "Inflação", "Câmbio e atividade"]
+    grupos = [s["grupo"] for s in dados["series"]]
+    assert list(dict.fromkeys(grupos)) == ["Juros", "Inflação", "Câmbio e atividade"]
     assert all(s["ultima"] is None for s in dados["series"])
 
 
@@ -236,10 +237,10 @@ def test_site_estatico_nao_publica_caminho_do_banco(caminho_banco, tmp_path):
     from bcb_indicadores.web import gerar_site
 
     gravar_dados(caminho_banco)
-    assert gerar_site(caminho_banco, tmp_path / "site") == 11
+    assert gerar_site(caminho_banco, tmp_path / "site") == 16
     resumo = json.loads((tmp_path / "site" / "dados" / "resumo.json").read_text())
     assert resumo["banco"] is None
-    assert len(resumo["series"]) == 11
+    assert len(resumo["series"]) == 16
     selic = json.loads((tmp_path / "site" / "dados" / "selic.json").read_text())
     assert selic["observacoes"] == [["2025-09-10", "15.00"], ["2026-09-10", "14.00"]]
 
@@ -270,7 +271,7 @@ def test_resumo_traz_grupos_das_abas(url):
     assert [g["id"] for g in dados["grupos"]] == ["juros", "inflacao", "cambio"]
     juros = dados["grupos"][0]
     assert juros["nome"] == "Juros"
-    assert juros["series"] == ["selic", "cdi", "juroreal", "poupanca"]
+    assert juros["series"] == ["selic", "cdi", "juroreal", "poupanca", "tr"]
     assert juros["descricao"]
     assert {s["grupo_id"] for s in dados["series"]} == {"juros", "inflacao", "cambio"}
     # Todas as séries do SGS e os derivados têm descrição para a interface.

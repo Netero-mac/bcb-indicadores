@@ -58,20 +58,20 @@ GRUPOS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "juros",
         "Juros",
-        "A taxa básica da economia, quanto rendem CDI e poupança e o juro acima da inflação.",
-        ("selic", "cdi", "juroreal", "poupanca"),
+        "A taxa básica da economia, quanto rendem CDI e poupança, o juro acima da inflação e a TR.",
+        ("selic", "cdi", "juroreal", "poupanca", "tr"),
     ),
     (
         "inflacao",
         "Inflação",
-        "Quanto os preços sobem: IPCA (consumidor) e IGP-M (atacado), no mês e em 12 meses.",
-        ("ipca", "ipca12m", "igpm", "igpm12m"),
+        "Quanto os preços sobem: IPCA, sua prévia (IPCA-15), INPC e IGP-M (atacado).",
+        ("ipca", "ipca12m", "ipca15", "inpc", "igpm", "igpm12m"),
     ),
     (
         "cambio",
         "Câmbio e atividade",
-        "Dólar e euro pela taxa de referência do Banco Central e o ritmo da economia pelo IBC-Br.",
-        ("dolar", "euro", "ibcbr"),
+        "Dólar, euro e reservas internacionais; o ritmo da economia (IBC-Br) e o desemprego.",
+        ("dolar", "euro", "reservas", "ibcbr", "desemprego"),
     ),
 )
 

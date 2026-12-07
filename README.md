@@ -19,6 +19,11 @@ ou num [painel publicado no GitHub Pages](https://netero-mac.github.io/bcb-indic
 | Euro PTAX venda  |      21620 | `euro`         | R$      | diária        |
 | Poupança         |        195 | `poupanca`     | % a.m.  | diária        |
 | IBC-Br dessaz.   |      24364 | `ibcbr`        | índice  | mensal        |
+| IPCA-15 mensal   |       7478 | `ipca15`       | % a.m.  | mensal        |
+| INPC mensal      |        188 | `inpc`         | % a.m.  | mensal        |
+| TR               |        226 | `tr`           | % a.m.  | diária        |
+| Reservas intern. |      13621 | `reservas`     | US$ mi  | diária        |
+| Desemprego PNAD  |      24369 | `desemprego`   | %       | mensal        |
 
 Além dessas, o projeto calcula três **indicadores derivados** a partir das séries gravadas:
 
@@ -310,7 +315,7 @@ O navegador abre sozinho com:
 - **simulador**: quanto rendeu um valor aplicado a um percentual do CDI entre duas datas,
   comparado com a poupança e com a inflação (ganho real). Valores brutos, sem IR;
 - botão **Atualizar dados**, que faz a mesma coisa que o `coletar` (com o banco vazio, baixa o histórico desde 2000).
-  A coleta roda em segundo plano no servidor e a página mostra o andamento ("Selic meta, 1 de 8");
+  A coleta roda em segundo plano no servidor e a página mostra o andamento ("Selic meta, 1 de 13");
 - aviso de **série desatualizada**, com a etiqueta "Desatualizada" no cartão (mesma regra do `*` do `resumo`).
 
 O servidor usa só a biblioteca padrão (`http.server`), escuta apenas em `127.0.0.1`
@@ -370,7 +375,7 @@ Para ativar num fork: **Settings → Pages → Build and deployment → Source: 
 ```console
 $ bcb-indicadores ultimos libra
 usage: bcb-indicadores ultimos [-h] [--n N] SÉRIE
-bcb-indicadores ultimos: error: argument SÉRIE: Série desconhecida: 'libra'. Opções: selic (432), ipca (433), dolar (1), cdi (12), igpm (189), euro (21620), poupanca (195), ibcbr (24364); derivados: ipca12m, igpm12m, juroreal
+bcb-indicadores ultimos: error: argument SÉRIE: Série desconhecida: 'libra'. Opções: selic (432), ipca (433), dolar (1), cdi (12), igpm (189), euro (21620), poupanca (195), ibcbr (24364), ipca15 (7478), inpc (188), tr (226), reservas (13621), desemprego (24369); derivados: ipca12m, igpm12m, juroreal
 ```
 
 ## Testes e qualidade
