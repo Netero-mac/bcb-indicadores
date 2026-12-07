@@ -19,7 +19,7 @@
     --elevado-2: #0F1218;
     --texto: #EDEEE8;
     --suave: #8B8F98;
-    --apagado: #565B66;
+    --apagado: #787D89; /* contraste mínimo de 4,5:1 (WCAG AA) sobre os fundos da página */
     --fio: #1E2129;
     --fio-forte: #2E323C;
     --cobalto-suave: rgb(21 88 201 / 18%);
@@ -267,7 +267,7 @@
 </style>
 </head>
 <body>
-<div class="topo">
+<header class="topo">
   <div class="conteudo">
     <a class="marca" href="#">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#030407" stroke="#2E323C"/><path d="M10 46 L22 34 L31 40 L44 22 L54 28 L54 54 L10 54 Z" fill="#1558C9"/><path d="M10 46 L22 34 L31 40 L44 22 L54 28" fill="none" stroke="#D4FF24" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>
@@ -278,9 +278,9 @@
       <button class="primario" id="btn-coletar" type="button">↻ <span class="botao-texto">Atualizar dados</span></button>
     </div>
   </div>
-</div>
+</header>
 
-<header class="abertura">
+<section class="abertura" aria-label="Apresentação">
   <div class="conteudo">
     <div class="rotulo">Banco Central do Brasil · Séries temporais SGS</div>
     <h1>Indicadores<br><em>econômicos</em></h1>
@@ -288,7 +288,7 @@
     <div class="sub" id="banco"></div>
     <div class="destaques" id="destaques"></div>
   </div>
-</header>
+</section>
 
 <nav class="abas-faixa" aria-label="Áreas">
   <div class="conteudo">

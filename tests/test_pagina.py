@@ -182,3 +182,18 @@ def test_simulador_com_e_sem_impostos(pagina, url):
     pagina.locator("#sim-de").fill("2026-08-31")
     sync_api.expect(pagina.locator("#sim-notas")).to_contain_text("IR (22,5% para 10 dias")
     sync_api.expect(pagina.locator("#sim-notas")).to_contain_text("IOF (66%")
+
+
+@pytest.mark.parametrize("aba", ["juros", "inflacao", "cambio", "simulador"])
+def test_acessibilidade_sem_violacoes(pagina, url, aba):
+    # axe-core: contraste de cores, rótulos, landmarks, ARIA etc. (WCAG 2.x A e AA).
+    axe = pytest.importorskip("axe_playwright_python.sync_playwright")
+    pagina.goto(f"{url}/#{aba}")
+    sync_api.expect(pagina.locator("#status-texto")).not_to_have_text("Carregando…")
+    if aba == "simulador":
+        sync_api.expect(pagina.locator("#sim-final")).not_to_have_text("—")
+    else:
+        sync_api.expect(pagina.locator(".cartao").first).to_be_visible()
+    violacoes = axe.Axe().run(pagina).response["violations"]
+    resumo = [f"{v['id']}: {[n['target'] for n in v['nodes']]}" for v in violacoes]
+    assert resumo == []

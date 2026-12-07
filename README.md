@@ -423,8 +423,9 @@ com `unittest.mock` ou substituído por um cliente falso. Eles cobrem:
 - **Agendamento e atalho**: arquivos do systemd, crontab (sem apagar outras linhas, nem o
   crontab inteiro se ele não puder ser lido), `schtasks` e atalho do Windows, com caminhos com
   espaço e caracteres especiais, sempre com um executor falso, sem mexer no sistema.
-- **Página no navegador**: abas, cartões, detalhe, gráfico, botão de atualizar e site estático,
-  falhando se houver qualquer erro de JavaScript.
+- **Página no navegador**: abas, cartões, detalhe, gráfico, simulador, botão de atualizar e
+  site estático, falhando se houver qualquer erro de JavaScript, e acessibilidade com o
+  [axe](https://github.com/dequelabs/axe-core) (contraste, rótulos, landmarks) em cada aba.
 
 ## Publicação no PyPI
 

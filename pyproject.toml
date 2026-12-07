@@ -16,7 +16,7 @@ dependencies = ["requests>=2.31"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11", "types-requests"]
 # Testes da página num navegador (tests/test_pagina.py); depois: playwright install chromium
-navegador = ["playwright>=1.45"]
+navegador = ["playwright>=1.45", "axe-playwright-python>=0.1.4"]
 
 [project.scripts]
 bcb-indicadores = "bcb_indicadores.cli:main"

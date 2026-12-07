@@ -37,6 +37,9 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Corrigido
 
+- Acessibilidade da página: contraste do texto secundário dentro do mínimo
+  da WCAG AA (4,5:1) e barra do topo como landmark `<header>`. Os testes da
+  página passam a rodar o axe em cada aba.
 - Séries com período (como a TR), que a API devolve com a mesma data repetida,
   ficam com o valor do período de um mês inteiro, sem depender da ordem da
   resposta.
