@@ -33,6 +33,9 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Corrigido
 
+- Séries com período (como a TR), que a API devolve com a mesma data repetida,
+  ficam com o valor do período de um mês inteiro, sem depender da ordem da
+  resposta.
 - Falha na coleta do painel publicado não passa mais despercebida: o painel
   é publicado com os dados que houver e a execução termina como falha.
 - No painel publicado (site estático), o aviso de série desatualizada é

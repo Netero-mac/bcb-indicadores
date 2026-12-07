@@ -84,22 +84,31 @@ def parse_resposta(dados: object) -> list[Observacao]:
     """Transforma o JSON da API em uma lista de ``Observacao`` ordenada por data.
 
     Registros com valor vazio (raros, mas possíveis no SGS) são ignorados.
+
+    Séries de período (como a TR) trazem também ``dataFim`` e podem repetir a
+    data inicial: os períodos que começariam em 29, 30 ou 31 de um mês que não
+    tem esse dia são lançados no dia 1º seguinte, com fins diferentes. Fica o de
+    fim mais tardio, que é o período de um mês inteiro a partir da data.
     """
     if not isinstance(dados, list):
         raise ErroAPI(f"Resposta inesperada da API (esperava uma lista): {str(dados)[:200]}")
 
-    observacoes = []
+    por_data: dict[date, tuple[date | None, Observacao]] = {}
     for item in dados:
         try:
             texto_valor = item["valor"]
             if texto_valor is None or not str(texto_valor).strip():
                 logger.warning("Registro sem valor ignorado: %s", item)
                 continue
-            observacoes.append(Observacao(parse_data(item["data"]), parse_valor(texto_valor)))
+            observacao = Observacao(parse_data(item["data"]), parse_valor(texto_valor))
+            fim = parse_data(item["dataFim"]) if item.get("dataFim") else None
         except (KeyError, TypeError, ValueError) as erro:
             raise ErroAPI(f"Registro inválido na resposta da API: {item!r} ({erro})") from erro
+        anterior = por_data.get(observacao.data)
+        if anterior is None or fim is None or anterior[0] is None or fim >= anterior[0]:
+            por_data[observacao.data] = (fim, observacao)
 
-    return sorted(observacoes, key=lambda o: o.data)
+    return sorted((o for _fim, o in por_data.values()), key=lambda o: o.data)
 
 
 # ---------------------------------------------------------------------------

@@ -102,6 +102,22 @@ def test_parse_resposta_ordena_por_data():
     assert [o.valor for o in parse_resposta(dados)] == [1, 2, 3]
 
 
+def test_parse_resposta_gravada_da_tr_com_datas_repetidas():
+    # Resposta real: 01/03/2016 aparece 3 vezes (períodos que começariam em 30/01,
+    # 31/01 e 01/03). Vale o período de um mês inteiro, 01/03 a 01/04.
+    observacoes = parse_resposta(json_fixture("sgs_226_tr.json"))
+    assert [o.data.day for o in observacoes] == [26, 27, 28, 29, 1, 2]
+    assert observacoes[4] == Observacao(date(2016, 3, 1), Decimal("0.2168"))
+
+
+def test_parse_resposta_datas_repetidas_nao_dependem_da_ordem():
+    dados = [
+        {"data": "01/03/2016", "dataFim": "01/04/2016", "valor": "0.2168"},
+        {"data": "01/03/2016", "dataFim": "30/03/2016", "valor": "0.1507"},
+    ]
+    assert [o.valor for o in parse_resposta(dados)] == [Decimal("0.2168")]
+
+
 def test_parse_resposta_ignora_registro_sem_valor():
     dados = [{"data": "01/01/2026", "valor": ""}, {"data": "02/01/2026", "valor": "1.5"}]
     assert parse_resposta(dados) == [Observacao(date(2026, 1, 2), Decimal("1.5"))]
