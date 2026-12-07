@@ -208,6 +208,8 @@
   .sim { display: grid; grid-template-columns: 340px 1fr; border: 1px solid var(--fio); background: var(--elevado); }
   .sim-form { display: grid; gap: 16px; padding: 26px; border-right: 1px solid var(--fio); align-content: start; }
   .sim-res { padding: 26px; }
+  .sim-form label.marcar { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; }
+  .sim-form label.marcar input { accent-color: var(--lima); width: 16px; height: 16px; margin: 0; }
   .sim-principal .rotulo { margin-bottom: 10px; }
   .sim-principal .v { font: 500 clamp(40px, 5.4vw, 68px)/1 var(--mono); letter-spacing: -0.05em; color: var(--lima); }
   .sim-principal .s { color: var(--suave); margin-top: 10px; font-size: 13px; }
@@ -372,6 +374,7 @@
         <label>% do CDI<input id="sim-pct" type="number" min="1" max="300" step="1" value="100"></label>
         <label>Aplicado em<input type="date" id="sim-de"></label>
         <label>Resgatado em<input type="date" id="sim-ate"></label>
+        <label class="marcar"><input type="checkbox" id="sim-ir">Descontar IR e IOF</label>
       </form>
       <div class="sim-res">
         <div class="sim-principal">
@@ -921,6 +924,18 @@ function lerReais(texto) {
   return Number.isFinite(n) ? n : NaN;
 }
 
+// IR na renda fixa (tabela regressiva), pelo prazo em dias corridos.
+function aliquotaIR(diasCorridos) {
+  if (diasCorridos <= 180) return 22.5;
+  if (diasCorridos <= 360) return 20;
+  if (diasCorridos <= 720) return 17.5;
+  return 15;
+}
+// IOF sobre o rendimento no resgate antes de 30 dias (tabela regressiva), em %.
+const TABELA_IOF = [96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50,
+  46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3];
+const aliquotaIOF = (diasCorridos) => (diasCorridos >= 1 && diasCorridos < 30 ? TABELA_IOF[diasCorridos - 1] : 0);
+
 function simular() {
   const corpo = $("sim-tabela"), notas = $("sim-notas"), barras = $("sim-barras");
   corpo.replaceChildren();
@@ -943,6 +958,13 @@ function simular() {
   for (const [ms, taxa] of estado.cache.cdi) {
     if (ms >= de && ms < ate) { fatorCdi *= 1 + (taxa / 100) * (percentual / 100); dias++; }
   }
+
+  // Impostos (opcional): o IOF incide primeiro sobre o rendimento, e o IR sobre o
+  // que sobra. Só no CDI: a poupança é isenta para pessoa física. Prejuízo não paga.
+  const comImposto = $("sim-ir").checked;
+  const diasCorridos = Math.round((ate - de) / DIA);
+  const ir = aliquotaIR(diasCorridos), iof = aliquotaIOF(diasCorridos);
+  if (comImposto && fatorCdi > 1) fatorCdi = 1 + (fatorCdi - 1) * (1 - iof / 100) * (1 - ir / 100);
 
   // Poupança: rende a cada aniversário mensal, com a taxa do dia do aniversário.
   // Depósitos nos dias 29, 30 e 31 fazem aniversário no dia 1º do mês seguinte.
@@ -976,14 +998,14 @@ function simular() {
   const faltando = ultimoIpca !== undefined && somarMeses(ultimoIpca, 1) < ate;
 
   const linhas = [
-    { nome: `${formatar(percentual, 0)}% do CDI`, fator: fatorCdi, real: true },
+    { nome: `${formatar(percentual, 0)}% do CDI${comImposto ? " (líquido)" : ""}`, fator: fatorCdi, real: true },
     { nome: "Poupança", fator: fatorPoup, real: true },
     { nome: "Só a inflação (IPCA)", fator: ipca.length ? fatorIpca : null, real: false },
   ];
   const validos = linhas.filter((l) => l.fator);
   const lider = validos.reduce((a, b) => (b.fator > a.fator ? b : a), validos[0]);
 
-  $("sim-rotulo").textContent = `Valor final · ${formatar(percentual, 0)}% do CDI`;
+  $("sim-rotulo").textContent = `Valor final · ${formatar(percentual, 0)}% do CDI${comImposto ? ", líquido" : ""}`;
   $("sim-final").textContent = reais(valor * fatorCdi);
   const ganho = valor * (fatorCdi - 1);
   $("sim-sub").textContent = `${ganho >= 0 ? "+" : ""}${reais(ganho)} (${pct((fatorCdi - 1) * 100)}) em ${dias} dias úteis` +
@@ -1011,7 +1033,11 @@ function simular() {
     barras.append(linha);
   }
 
-  const partes = [`Valores brutos, sem imposto de renda nem taxas. CDI: ${dias} dias úteis.`];
+  const partes = [comImposto
+    ? `CDI líquido de IR (${formatar(ir, 1)}% para ${diasCorridos} dias corridos, tabela regressiva)` +
+      (iof ? ` e de IOF (${iof}% do rendimento, resgate antes de 30 dias)` : "") +
+      `, sem taxas; a poupança é isenta. CDI: ${dias} dias úteis.`
+    : `Valores brutos, sem imposto de renda nem taxas. CDI: ${dias} dias úteis.`];
   partes.push(fatorPoup
     ? `Poupança: ${meses} ${meses === 1 ? "aniversário mensal completo" : "aniversários mensais completos"}.`
     : "Poupança: sem dados para o período (a série começa em 04/05/2012).");

@@ -9,7 +9,7 @@ São pulados se o Playwright não estiver instalado. Para rodar:
 
 import functools
 import threading
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -25,6 +25,12 @@ DADOS = {
     1: [obs("2025-09-10", "5.4000"), obs("2026-03-10", "5.6000"), obs("2026-09-10", "5.9400")],
     433: [obs(f"2025-{m:02d}-01", "0.40") for m in range(1, 13)]
     + [obs(f"2026-{m:02d}-01", "0.30") for m in range(1, 10)],
+    # CDI em todo dia útil de 10/09/2025 a 10/09/2026 (o simulador precisa dele).
+    12: [
+        obs((date(2025, 9, 10) + timedelta(days=i)).isoformat(), "0.050000")
+        for i in range(366)
+        if (date(2025, 9, 10) + timedelta(days=i)).weekday() < 5
+    ],
 }
 
 
@@ -157,3 +163,22 @@ def test_site_estatico_avisa_serie_desatualizada_com_a_data_de_hoje(
     finally:
         servidor.shutdown()
         servidor.server_close()
+
+
+def test_simulador_com_e_sem_impostos(pagina, url):
+    pagina.goto(f"{url}/#simulador")
+    sync_api.expect(pagina.locator("#sim-final")).not_to_have_text("—")
+    sync_api.expect(pagina.locator("#sim-notas")).to_contain_text("Valores brutos")
+    bruto = pagina.locator("#sim-final").inner_text()
+
+    # Padrão: últimos 12 meses (365 dias corridos), alíquota de 17,5% e sem IOF.
+    pagina.locator("#sim-ir").check()
+    sync_api.expect(pagina.locator("#sim-notas")).to_contain_text("IR (17,5% para 365 dias")
+    sync_api.expect(pagina.locator("#sim-notas")).not_to_contain_text("IOF")
+    sync_api.expect(pagina.locator("#sim-rotulo")).to_contain_text("líquido")
+    assert pagina.locator("#sim-final").inner_text() != bruto
+
+    # Resgate em 10 dias: 22,5% de IR e IOF de 66% do rendimento.
+    pagina.locator("#sim-de").fill("2026-08-31")
+    sync_api.expect(pagina.locator("#sim-notas")).to_contain_text("IR (22,5% para 10 dias")
+    sync_api.expect(pagina.locator("#sim-notas")).to_contain_text("IOF (66%")

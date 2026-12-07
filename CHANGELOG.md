@@ -13,6 +13,8 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Adicionado
 
+- Simulador: opção de descontar IR (tabela regressiva) e IOF (resgate antes
+  de 30 dias) do rendimento no CDI.
 - Cinco séries novas: IPCA-15, INPC, TR, reservas internacionais e taxa de
   desemprego (PNAD Contínua), também nas abas da interface.
 - Comando `verificar`: aponta buracos nas séries, séries paradas e se a API

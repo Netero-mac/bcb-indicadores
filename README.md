@@ -313,7 +313,8 @@ O navegador abre sozinho com:
 - **comparação** com outro indicador no mesmo gráfico, com um eixo para cada um (ex.: Selic × IPCA 12 meses);
 - tabela com as **últimas observações** e download em CSV do **período escolhido** ou da série completa;
 - **simulador**: quanto rendeu um valor aplicado a um percentual do CDI entre duas datas,
-  comparado com a poupança e com a inflação (ganho real). Valores brutos, sem IR;
+  comparado com a poupança e com a inflação (ganho real). Valores brutos ou, marcando
+  **Descontar IR e IOF**, líquidos pela tabela regressiva (a poupança é isenta);
 - botão **Atualizar dados**, que faz a mesma coisa que o `coletar` (com o banco vazio, baixa o histórico desde 2000).
   A coleta roda em segundo plano no servidor e a página mostra o andamento ("Selic meta, 1 de 13");
 - aviso de **série desatualizada**, com a etiqueta "Desatualizada" no cartão (mesma regra do `*` do `resumo`).
