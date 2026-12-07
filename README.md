@@ -39,7 +39,7 @@ Além dessas, o projeto calcula três **indicadores derivados** a partir das sé
   atualizado sozinho todo dia.
 - **Coleta agendada** (`agendar`) e **atalho no menu de aplicativos** (`atalho`), para usar sem terminal.
 - Uma única dependência externa (`requests`); banco com `sqlite3` da biblioteca padrão.
-- **187 testes** com pytest, que rodam **sem internet**, usando respostas reais gravadas da API.
+- **200 testes** com pytest, que rodam **sem internet**, usando respostas reais gravadas da API.
 - CI no GitHub Actions: ruff + pytest no Linux, no Windows e no macOS (Python 3.12 e 3.13) a cada push.
 
 ## Instalação
@@ -98,6 +98,7 @@ bcb-indicadores [--banco ARQUIVO] [-v] COMANDO
   ultimos   SÉRIE [--n 10] [--json]
   resumo    [--json]
   exportar  SÉRIE --csv ARQUIVO [--formato excel] [--desde DD/MM/AAAA] [--ate DD/MM/AAAA]
+  verificar [--sem-api]
   web       [--porta 8000] [--nao-abrir]
   site      --saida PASTA
   agendar   [--hora HH:MM] [--remover]
@@ -258,6 +259,31 @@ $ head -2 dolar.csv
 data;valor
 03/01/2000;1,8011
 ```
+
+### `verificar`: saúde do banco e da API
+
+Confere se falta algum pedaço das séries (buracos maiores que o normal: mais de 10
+dias nas diárias ou um mês nas mensais), se alguma está parada e se a API do BCB
+responde. Termina com código de saída 1 se houver problema, então serve para
+monitoramento:
+
+```console
+$ bcb-indicadores verificar
+Banco: bcb_indicadores.db
+
+Série                   Observações  Desde       Até         Situação
+----------------------  -----------  ----------  ----------  --------
+Selic meta                    9.838  01/01/2000  07/12/2026  ok
+IPCA mensal                     322  01/01/2000  01/10/2026  ok
+...
+IBC-Br dessazonalizado          285  01/01/2003  01/09/2026  ok
+
+API do BCB: respondendo (244 ms)
+
+Tudo certo.
+```
+
+Com `--sem-api`, confere só o banco, sem acessar a internet.
 
 ### `web`: interface no navegador
 
@@ -478,6 +504,7 @@ bcb-indicadores/
 │   ├── banco.py                # SQLite: schema, gravação idempotente e consultas
 │   ├── coleta.py               # janelas de 10 anos e coleta incremental
 │   ├── relatorios.py           # cálculos do resumo e indicadores derivados (funções puras)
+│   ├── verificacao.py          # comando verificar: buracos, séries paradas e teste da API
 │   ├── formatacao.py           # números/datas no padrão brasileiro e tabelas
 │   ├── web.py                  # servidor da interface web (http.server)
 │   ├── web_index.html          # página da interface (HTML, CSS e JS sem dependências)
@@ -496,7 +523,8 @@ bcb-indicadores/
 │   ├── test_cli.py
 │   ├── test_web.py
 │   ├── test_pagina.py          # página num navegador de verdade (Playwright)
-│   └── test_sistema.py
+│   ├── test_sistema.py
+│   └── test_verificacao.py
 ├── pyproject.toml              # metadados, dependências, pytest, cobertura e ruff
 ├── CHANGELOG.md                # mudanças de cada versão
 └── README.md

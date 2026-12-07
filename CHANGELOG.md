@@ -13,6 +13,8 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Adicionado
 
+- Comando `verificar`: aponta buracos nas séries, séries paradas e se a API
+  do BCB responde; termina com código 1 se houver problema.
 - `exportar --formato excel`: CSV com ponto e vírgula, vírgula decimal e
   datas dd/mm/aaaa, que o Excel em português abre direto.
 - `resumo --json` e `ultimos --json`, para usar a saída em scripts.

@@ -6,6 +6,7 @@ Uso:
     bcb-indicadores resumo [--json]
     bcb-indicadores exportar <série> --csv arquivo.csv [--formato excel]
                              [--desde dd/mm/aaaa] [--ate dd/mm/aaaa]
+    bcb-indicadores verificar [--sem-api]
     bcb-indicadores web [--porta 8000] [--nao-abrir]
     bcb-indicadores site --saida pasta
     bcb-indicadores agendar [--hora 19:00] [--remover]
@@ -165,6 +166,12 @@ def criar_parser() -> argparse.ArgumentParser:
     p.add_argument("--desde", type=_tipo_data, metavar="DD/MM/AAAA", help="data inicial")
     p.add_argument("--ate", type=_tipo_data, metavar="DD/MM/AAAA", help="data final")
     p.set_defaults(funcao=cmd_exportar)
+
+    p = sub.add_parser(
+        "verificar", help="confere o banco (buracos, séries paradas) e se a API responde"
+    )
+    p.add_argument("--sem-api", action="store_true", help="não testa a conexão com a API")
+    p.set_defaults(funcao=cmd_verificar)
 
     p = sub.add_parser("site", help="gera a interface como site estático (ex.: GitHub Pages)")
     p.add_argument("--saida", type=Path, required=True, metavar="PASTA", help="pasta de saída")
@@ -364,6 +371,76 @@ def cmd_exportar(args: argparse.Namespace, _cliente: Cliente | None) -> int:
 
     print(f"{len(observacoes)} linhas de {serie.nome} exportadas para {args.csv}")
     return OK
+
+
+# Buracos listados por série no ``verificar``; o resto vira "e mais N".
+MAX_BURACOS_LISTADOS = 5
+
+
+def cmd_verificar(args: argparse.Namespace, cliente: Cliente | None) -> int:
+    from bcb_indicadores import verificacao
+
+    if not args.banco.exists():
+        print(f"Banco não encontrado: {args.banco}. Rode primeiro: bcb-indicadores coletar")
+        return ERRO
+
+    with banco.abrir_banco(args.banco) as conexao:
+        situacoes = verificacao.verificar_banco(conexao)
+
+    linhas = []
+    for s in situacoes:
+        if s.ultima is None:
+            situacao = "sem dados"
+        elif s.ok:
+            situacao = "ok"
+        else:
+            defeitos = []
+            if s.desatualizada:
+                defeitos.append("desatualizada")
+            if s.buracos:
+                defeitos.append(f"{len(s.buracos)} buraco{'s' if len(s.buracos) > 1 else ''}")
+            situacao = ", ".join(defeitos)
+        linhas.append(
+            [
+                s.serie.nome,
+                f"{s.total:,}".replace(",", "."),
+                data_br(s.primeira),
+                data_br(s.ultima),
+                situacao,
+            ]
+        )
+    print(f"Banco: {args.banco}\n")
+    print(tabela(["Série", "Observações", "Desde", "Até", "Situação"], linhas, direita={1}))
+
+    for s in situacoes:
+        if not s.buracos:
+            continue
+        print(f"\nBuracos em {s.serie.nome} (sem dados entre as datas):")
+        for b in s.buracos[:MAX_BURACOS_LISTADOS]:
+            print(f"  {data_br(b.antes)} e {data_br(b.depois)}")
+        if len(s.buracos) > MAX_BURACOS_LISTADOS:
+            print(f"  e mais {len(s.buracos) - MAX_BURACOS_LISTADOS}")
+    if any(s.buracos for s in situacoes):
+        print(
+            "\nPara preencher, colete de novo o período: "
+            "bcb-indicadores coletar --series SÉRIE --desde DD/MM/AAAA"
+        )
+
+    problemas = any(not s.ok for s in situacoes if s.ultima is not None)
+    if all(s.ultima is None for s in situacoes):
+        print("\nO banco está vazio. Rode: bcb-indicadores coletar")
+        problemas = True
+
+    if not args.sem_api:
+        api = verificacao.verificar_api(cliente or ClienteSGS())
+        if api.ok:
+            print(f"\nAPI do BCB: respondendo ({api.milissegundos} ms)")
+        else:
+            print(f"\nAPI do BCB: falhou ({api.erro})")
+            problemas = True
+
+    print("\nTudo certo." if not problemas else "\nHá problemas; veja acima.")
+    return ERRO if problemas else OK
 
 
 def cmd_web(args: argparse.Namespace, cliente: Cliente | None) -> int:
