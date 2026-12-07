@@ -358,12 +358,12 @@ momentos de muita demanda, pode atrasá-los em algumas horas.
 
 Para ativar num fork: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-> **Atenção:** o GitHub desativa sozinho os workflows agendados de um repositório
-> público que fica **60 dias sem atividade** (sem commits). Quando isso acontece,
-> o painel para de atualizar sem nenhum erro aparente; a página passa a mostrar o
-> aviso de série desatualizada. Para reativar, abra **Actions → Publicar painel →
-> Enable workflow** (ou faça qualquer commit). O GitHub manda um e-mail antes de
-> desativar.
+> **Sobre a desativação por inatividade:** o GitHub desativa sozinho os workflows
+> agendados de um repositório público que fica **60 dias sem commits**. Para evitar
+> isso, cada execução agendada reativa o próprio workflow pela API (job "Manter o
+> agendamento ativo"), o que zera a contagem. Se mesmo assim ele for desativado, o
+> painel passa a mostrar o aviso de série desatualizada; reative em **Actions →
+> Publicar painel → Enable workflow**.
 
 ### Erros amigáveis
 

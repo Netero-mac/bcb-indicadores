@@ -92,3 +92,18 @@ jobs:
       - run: |
           echo "::error::Alguma série falhou na coleta; o painel foi publicado com os dados que havia. Veja o log do job 'Coletar e gerar o site'."
           exit 1
+
+  # O GitHub desativa os agendamentos de um repositório público depois de 60
+  # dias sem commits, e o painel pararia de atualizar sem nenhum erro. Reativar
+  # o próprio workflow pela API zera essa contagem, sem precisar de commits.
+  manter-ativo:
+    name: Manter o agendamento ativo
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Reativar o workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/enable"
