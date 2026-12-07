@@ -224,3 +224,16 @@ def test_ultimos_em_json(db, cliente, capsys):
     dados = json.loads(capsys.readouterr().out)
     assert dados["nome"] == "Selic meta"
     assert dados["observacoes"] == [{"data": "2026-09-10", "valor": "14.00"}]
+
+
+def test_exportar_no_formato_do_excel(db, cliente, tmp_path, capsys):
+    rodar(db, "coletar", *PERIODO, cliente=cliente)
+    arquivo = tmp_path / "selic.csv"
+    assert rodar(db, "exportar", "selic", "--csv", str(arquivo), "--formato", "excel") == 0
+    bruto = arquivo.read_bytes()
+    assert bruto.startswith(b"\xef\xbb\xbf")  # BOM: o Excel lê os acentos certo
+    assert bruto.decode("utf-8-sig").splitlines() == [
+        "data;valor",
+        "10/09/2025;15,00",
+        "10/09/2026;14,00",
+    ]

@@ -4,7 +4,8 @@ Uso:
     bcb-indicadores coletar [--series selic ipca] [--desde dd/mm/aaaa] [--ate dd/mm/aaaa]
     bcb-indicadores ultimos <série> [--n 10] [--json]
     bcb-indicadores resumo [--json]
-    bcb-indicadores exportar <série> --csv arquivo.csv [--desde dd/mm/aaaa] [--ate dd/mm/aaaa]
+    bcb-indicadores exportar <série> --csv arquivo.csv [--formato excel]
+                             [--desde dd/mm/aaaa] [--ate dd/mm/aaaa]
     bcb-indicadores web [--porta 8000] [--nao-abrir]
     bcb-indicadores site --saida pasta
     bcb-indicadores agendar [--hora 19:00] [--remover]
@@ -154,6 +155,13 @@ def criar_parser() -> argparse.ArgumentParser:
         "serie", type=_tipo_indicador, metavar="SÉRIE", help="apelido, código ou derivado"
     )
     p.add_argument("--csv", type=Path, required=True, metavar="ARQUIVO", help="arquivo de saída")
+    p.add_argument(
+        "--formato",
+        choices=("padrao", "excel"),
+        default="padrao",
+        help="padrao: vírgula, ponto decimal e data ISO (pandas, R, bancos de dados); "
+        "excel: ponto e vírgula, vírgula decimal e dd/mm/aaaa (Excel em português)",
+    )
     p.add_argument("--desde", type=_tipo_data, metavar="DD/MM/AAAA", help="data inicial")
     p.add_argument("--ate", type=_tipo_data, metavar="DD/MM/AAAA", help="data final")
     p.set_defaults(funcao=cmd_exportar)
@@ -337,12 +345,22 @@ def cmd_exportar(args: argparse.Namespace, _cliente: Cliente | None) -> int:
         print(f"Nenhuma observação de {serie.nome} no período informado.", file=sys.stderr)
         return ERRO
 
-    # CSV "universal": separador vírgula, ponto decimal e data ISO, fácil de
-    # ler no pandas, R, planilhas e bancos de dados.
-    with args.csv.open("w", newline="", encoding="utf-8") as arquivo:
-        escritor = csv.writer(arquivo)
-        escritor.writerow(["data", "valor"])
-        escritor.writerows((o.data.isoformat(), str(o.valor)) for o in observacoes)
+    if args.formato == "excel":
+        # Excel em português: ";" separa colunas porque a vírgula é decimal. O BOM
+        # (utf-8-sig) faz o Excel reconhecer o UTF-8 em vez de estragar os acentos.
+        with args.csv.open("w", newline="", encoding="utf-8-sig") as arquivo:
+            escritor = csv.writer(arquivo, delimiter=";")
+            escritor.writerow(["data", "valor"])
+            escritor.writerows(
+                (data_br(o.data), str(o.valor).replace(".", ",")) for o in observacoes
+            )
+    else:
+        # CSV "universal": separador vírgula, ponto decimal e data ISO, fácil de
+        # ler no pandas, R, planilhas e bancos de dados.
+        with args.csv.open("w", newline="", encoding="utf-8") as arquivo:
+            escritor = csv.writer(arquivo)
+            escritor.writerow(["data", "valor"])
+            escritor.writerows((o.data.isoformat(), str(o.valor)) for o in observacoes)
 
     print(f"{len(observacoes)} linhas de {serie.nome} exportadas para {args.csv}")
     return OK

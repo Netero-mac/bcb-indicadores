@@ -97,7 +97,7 @@ bcb-indicadores [--banco ARQUIVO] [-v] COMANDO
   coletar   [--series SÉRIE ...] [--desde DD/MM/AAAA] [--ate DD/MM/AAAA]
   ultimos   SÉRIE [--n 10] [--json]
   resumo    [--json]
-  exportar  SÉRIE --csv ARQUIVO [--desde DD/MM/AAAA] [--ate DD/MM/AAAA]
+  exportar  SÉRIE --csv ARQUIVO [--formato excel] [--desde DD/MM/AAAA] [--ate DD/MM/AAAA]
   web       [--porta 8000] [--nao-abrir]
   site      --saida PASTA
   agendar   [--hora HH:MM] [--remover]
@@ -247,6 +247,16 @@ Com `--desde` e `--ate`, exporta só um período:
 ```console
 $ bcb-indicadores exportar ipca12m --csv ipca12m.csv --desde 01/01/2026
 10 linhas de IPCA 12 meses exportadas para ipca12m.csv
+```
+
+Para abrir direto no Excel em português, use `--formato excel`: ponto e vírgula
+como separador, vírgula decimal e datas `dd/mm/aaaa`:
+
+```console
+$ bcb-indicadores exportar dolar --csv dolar.csv --formato excel
+$ head -2 dolar.csv
+data;valor
+03/01/2000;1,8011
 ```
 
 ### `web`: interface no navegador
@@ -494,7 +504,6 @@ bcb-indicadores/
 
 ## Possíveis melhorias
 
-- Opção `--formato excel` no CSV (ponto e vírgula e vírgula decimal).
 - Exportação para Parquet.
 - Atalho e agendamento com "recuperar execução perdida" também no macOS (launchd).
 
