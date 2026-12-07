@@ -13,6 +13,7 @@ A versão fica em um só lugar, `src/bcb_indicadores/__init__.py` (o
 
 ### Adicionado
 
+- `resumo --json` e `ultimos --json`, para usar a saída em scripts.
 - Aviso de série desatualizada (sem dado novo há mais tempo que o normal para
   a periodicidade) no comando `resumo` e na interface web.
 - Coleta pelo botão da interface roda em segundo plano, com o andamento

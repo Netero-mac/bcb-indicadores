@@ -1,6 +1,7 @@
 """Testes de ponta a ponta da CLI, com banco temporário e cliente falso (sem internet)."""
 
 import csv
+import json
 from datetime import date
 
 import pytest
@@ -198,3 +199,28 @@ def test_site_estatico(db, cliente, tmp_path, capsys):
     assert "window.BCB_ESTATICO = true" in (saida / "index.html").read_text()
     assert (saida / "dados" / "juroreal.json").exists()
     assert (saida / "dados" / "selic.csv").read_text().startswith("data,valor\n")
+
+
+def test_resumo_em_json(db, cliente, capsys):
+    rodar(db, "coletar", *PERIODO, cliente=cliente)
+    capsys.readouterr()
+    assert rodar(db, "resumo", "--json") == 0
+    itens = {i["apelido"]: i for i in json.loads(capsys.readouterr().out)}
+
+    selic = itens["selic"]
+    assert selic["codigo"] == 432
+    assert selic["ultima"] == {"data": "2026-09-10", "valor": "14.00"}
+    assert selic["referencia_12m"] == {"data": "2025-09-10", "valor": "15.00"}
+    assert selic["variacao_12m"] == "-1.000000"  # valores como texto: sem perder casas
+    assert selic["desatualizada"] is True  # o fixture termina em 10/09/2026
+    assert itens["igpm"]["ultima"] is None  # sem dados: campos nulos, não erro
+    assert itens["ipca12m"]["codigo"] is None  # derivado
+
+
+def test_ultimos_em_json(db, cliente, capsys):
+    rodar(db, "coletar", *PERIODO, cliente=cliente)
+    capsys.readouterr()
+    assert rodar(db, "ultimos", "selic", "--n", "1", "--json") == 0
+    dados = json.loads(capsys.readouterr().out)
+    assert dados["nome"] == "Selic meta"
+    assert dados["observacoes"] == [{"data": "2026-09-10", "valor": "14.00"}]

@@ -95,8 +95,8 @@ ambiente virtual estiver ativo. Também é possível usar `python -m bcb_indicad
 bcb-indicadores [--banco ARQUIVO] [-v] COMANDO
 
   coletar   [--series SÉRIE ...] [--desde DD/MM/AAAA] [--ate DD/MM/AAAA]
-  ultimos   SÉRIE [--n 10]
-  resumo
+  ultimos   SÉRIE [--n 10] [--json]
+  resumo    [--json]
   exportar  SÉRIE --csv ARQUIVO [--desde DD/MM/AAAA] [--ate DD/MM/AAAA]
   web       [--porta 8000] [--nao-abrir]
   site      --saida PASTA
@@ -207,6 +207,29 @@ E os indicadores derivados:
   (13,75% e 4,63% dão 8,72%, não 9,12%). É um juro real *ex-post*: compara a taxa
   de hoje com a inflação que já aconteceu. No histórico, cada mês usa a Selic
   vigente no fim do mês; o último ponto usa a Selic mais recente.
+
+### `--json`: saída para scripts
+
+`resumo` e `ultimos` aceitam `--json`. Os valores saem como texto, com todas as
+casas decimais, e as datas em ISO:
+
+```console
+$ bcb-indicadores ultimos selic --n 1 --json
+{
+  "apelido": "selic",
+  "codigo": 432,
+  "nome": "Selic meta",
+  "unidade": "% a.a.",
+  "periodicidade": "diária",
+  "observacoes": [
+    {
+      "data": "2026-12-07",
+      "valor": "13.75"
+    }
+  ]
+}
+$ bcb-indicadores resumo --json | jq -r '.[] | select(.desatualizada) | .nome'
+```
 
 ### `exportar`: série para CSV
 

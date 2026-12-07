@@ -2,8 +2,8 @@
 
 Uso:
     bcb-indicadores coletar [--series selic ipca] [--desde dd/mm/aaaa] [--ate dd/mm/aaaa]
-    bcb-indicadores ultimos <série> [--n 10]
-    bcb-indicadores resumo
+    bcb-indicadores ultimos <série> [--n 10] [--json]
+    bcb-indicadores resumo [--json]
     bcb-indicadores exportar <série> --csv arquivo.csv [--desde dd/mm/aaaa] [--ate dd/mm/aaaa]
     bcb-indicadores web [--porta 8000] [--nao-abrir]
     bcb-indicadores site --saida pasta
@@ -15,15 +15,17 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import logging
 import os
 import sys
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from bcb_indicadores import __version__, banco
-from bcb_indicadores.cliente import ClienteSGS, ErroAPI, parse_data
+from bcb_indicadores.cliente import ClienteSGS, ErroAPI, Observacao, parse_data
 from bcb_indicadores.coleta import Cliente, coletar_serie
 from bcb_indicadores.formatacao import TRACO, data_br, numero_br, tabela
 from bcb_indicadores.relatorios import (
@@ -39,6 +41,9 @@ VARIAVEL_BANCO = "BCB_INDICADORES_DB"
 
 # Marca, no resumo, as séries sem dado novo há mais tempo que o normal.
 MARCA_DESATUALIZADA = "*"
+
+# Casas decimais extras dos números calculados (média, variação) na saída JSON.
+CASAS_EXTRAS_JSON = 4
 
 # Códigos de saída
 OK, ERRO = 0, 1
@@ -137,9 +142,11 @@ def criar_parser() -> argparse.ArgumentParser:
         "serie", type=_tipo_indicador, metavar="SÉRIE", help="apelido, código ou derivado"
     )
     p.add_argument("--n", type=_tipo_positivo, default=10, help="quantidade (padrão: 10)")
+    _opcao_json(p)
     p.set_defaults(funcao=cmd_ultimos)
 
     p = sub.add_parser("resumo", help="último valor, variação e média de 12 meses de cada série")
+    _opcao_json(p)
     p.set_defaults(funcao=cmd_resumo)
 
     p = sub.add_parser("exportar", help="exporta uma série para CSV")
@@ -172,6 +179,14 @@ def criar_parser() -> argparse.ArgumentParser:
     p.set_defaults(funcao=cmd_web)
 
     return parser
+
+
+def _opcao_json(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="saída em JSON (valores como texto, para não perder casas decimais)",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -209,6 +224,11 @@ def cmd_ultimos(args: argparse.Namespace, _cliente: Cliente | None) -> int:
     if not observacoes:
         return _sem_dados(serie)
 
+    if args.json:
+        dados = {**_identificacao(serie), "observacoes": [_obs_json(o) for o in observacoes]}
+        _imprimir_json(dados)
+        return OK
+
     origem = "calculado" if isinstance(serie, Derivada) else f"código {serie.codigo}"
     print(f"{serie.nome} ({origem}) — em {serie.unidade}\n")
     linhas = [[data_br(o.data), numero_br(o.valor, serie.casas)] for o in observacoes]
@@ -223,6 +243,10 @@ def cmd_resumo(args: argparse.Namespace, _cliente: Cliente | None) -> int:
             print("Banco vazio. Rode primeiro: bcb-indicadores coletar", file=sys.stderr)
             return ERRO
         resumos += resumos_derivados(conexao)
+
+    if args.json:
+        _imprimir_json([_resumo_json(r) for r in resumos])
+        return OK
 
     cabecalho = ["Série", "Unidade", "Data", "Último", "Var. 12m", "Média 12m"]
     print(tabela(cabecalho, [_linha_resumo(r) for r in resumos], direita={3, 4, 5}))
@@ -256,6 +280,43 @@ def _linha_resumo(r: ResumoSerie) -> list[str]:
         variacao,
         numero_br(r.media_12m, s.casas),
     ]
+
+
+def _identificacao(serie: Serie | Derivada) -> dict[str, object]:
+    return {
+        "apelido": serie.apelido,
+        "codigo": serie.codigo if isinstance(serie, Serie) else None,
+        "nome": serie.nome,
+        "unidade": serie.unidade,
+        "periodicidade": serie.periodicidade,
+    }
+
+
+def _obs_json(o: Observacao) -> dict[str, str]:
+    return {"data": o.data.isoformat(), "valor": str(o.valor)}
+
+
+def _decimal_json(valor: Decimal | None, casas: int) -> str | None:
+    if valor is None:
+        return None
+    return str(valor.quantize(Decimal(1).scaleb(-casas)))
+
+
+def _resumo_json(r: ResumoSerie) -> dict[str, object]:
+    casas = r.serie.casas + CASAS_EXTRAS_JSON
+    return {
+        **_identificacao(r.serie),
+        "ultima": _obs_json(r.ultima) if r.ultima else None,
+        "referencia_12m": _obs_json(r.referencia_12m) if r.referencia_12m else None,
+        "variacao_12m": _decimal_json(r.variacao_12m, casas),
+        "variacao_12m_pct": _decimal_json(r.variacao_12m_pct, CASAS_EXTRAS_JSON),
+        "media_12m": _decimal_json(r.media_12m, casas),
+        "desatualizada": r.desatualizada,
+    }
+
+
+def _imprimir_json(dados: object) -> None:
+    print(json.dumps(dados, ensure_ascii=False, indent=2))
 
 
 def cmd_exportar(args: argparse.Namespace, _cliente: Cliente | None) -> int:
