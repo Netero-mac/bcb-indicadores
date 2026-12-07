@@ -1,7 +1,7 @@
 # bcb-indicadores
 
 [![CI](https://github.com/Netero-mac/bcb-indicadores/actions/workflows/ci.yml/badge.svg)](https://github.com/Netero-mac/bcb-indicadores/actions/workflows/ci.yml)
-![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)
 ![Ruff](https://img.shields.io/badge/lint-ruff-261230)
 
 Ferramenta de linha de comando que coleta indicadores econômicos da
@@ -39,8 +39,8 @@ Além dessas, o projeto calcula três **indicadores derivados** a partir das sé
   atualizado sozinho todo dia.
 - **Coleta agendada** (`agendar`) e **atalho no menu de aplicativos** (`atalho`), para usar sem terminal.
 - Uma única dependência externa (`requests`); banco com `sqlite3` da biblioteca padrão.
-- **164 testes** com pytest, que rodam **sem internet**, usando respostas reais gravadas da API.
-- CI no GitHub Actions: ruff + pytest no Linux e no Windows a cada push.
+- **187 testes** com pytest, que rodam **sem internet**, usando respostas reais gravadas da API.
+- CI no GitHub Actions: ruff + pytest no Linux, no Windows e no macOS (Python 3.12 e 3.13) a cada push.
 
 ## Instalação
 

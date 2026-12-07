@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "bcb-indicadores"
 dynamic = ["version"]  # lida de src/bcb_indicadores/__init__.py
-description = "Coleta indicadores econômicos da API SGS do Banco Central, guarda em SQLite e gera relatórios no terminal."
+description = "Coleta indicadores econômicos da API SGS do Banco Central, guarda em SQLite e mostra relatórios no terminal, numa interface web e num painel estático."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
